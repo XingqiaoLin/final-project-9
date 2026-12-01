@@ -84,9 +84,13 @@ def integrity_table(con):
     for dataset, split in [("biosnap", "random"), ("biosnap", "cluster"),
                            ("bindingdb", "random"), ("bindingdb", "cluster"),
                            ("human", "random"), ("human", "cold")]:
-        sizes = dict(con.execute(
-            "SELECT frame, count(*) FROM pairs WHERE dataset=? AND split=? GROUP BY frame",
-            [dataset, split]).fetchall())
+        # Explicit frame order: a bare GROUP BY returns rows in whatever order
+        # the hash table yields, which made numbers.json differ between runs
+        # that computed identical values.
+        sizes = {frame: con.execute(
+            "SELECT count(*) FROM pairs WHERE dataset=? AND split=? AND frame=?",
+            [dataset, split, frame]).fetchone()[0]
+            for frame in ("train", "val", "test")}
         dups = {}
         for frame in ("train", "val", "test"):
             dups[frame] = con.execute(
