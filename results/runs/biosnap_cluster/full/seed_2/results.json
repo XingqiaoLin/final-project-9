@@ -1,0 +1,58 @@
+{
+  "config": {
+    "dataset": "biosnap",
+    "split": "cluster",
+    "seed": 2,
+    "epochs": 10,
+    "batch": 32,
+    "lr": 0.0002,
+    "weight_decay": 0.0001,
+    "warmup_epochs": 1,
+    "patience": 10,
+    "dim": 128,
+    "drug_layers": 4,
+    "protein_layers": 4,
+    "workers": 0,
+    "device": "auto",
+    "ablation": "full",
+    "drug_chirality": false,
+    "arch": "e3dti",
+    "clean_splits": false,
+    "max_train_pairs": null,
+    "max_val_pairs": null,
+    "max_test_pairs": null,
+    "output_root": "/content/drive/MyDrive/e3dti-runs",
+    "resume": true
+  },
+  "device": "cuda",
+  "best_epoch": 9,
+  "n_pairs": {
+    "train": 8787,
+    "val": 977,
+    "test": 901
+  },
+  "split_audit": {
+    "within_train_duplicates": 1,
+    "train_val_overlap": 0,
+    "train_test_overlap": 0,
+    "val_test_overlap": 0
+  },
+  "cleaning": null,
+  "validation": {
+    "auroc": 0.8453668763102724,
+    "auprc": 0.857120407746762,
+    "loss": 0.5023514628410339
+  },
+  "test": {
+    "auroc": 0.7290484074424473,
+    "auprc": 0.7376025850080842,
+    "loss": 0.6879944205284119,
+    "threshold": 0.2558634281158447,
+    "accuracy": 0.6748057713651499,
+    "sensitivity": 0.6931567328918322,
+    "specificity": 0.65625,
+    "precision": 0.6709401709401709,
+    "f1": 0.6818675352877307
+  },
+  "elapsed_seconds": 1129.5089664459229
+}
