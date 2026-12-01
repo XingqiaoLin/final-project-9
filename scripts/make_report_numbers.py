@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Regenerate every number and figure in the written document.
+
+Reads only data/clean/dti.duckdb (built by build_data_store.py) and the
+committed run artifacts in results/runs/. CPU only, no GPU, no API key.
+Writes report/numbers.json and report/figures/*.png.
+"""
+import json
+from pathlib import Path
+
+import duckdb
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNS = ROOT / "results/runs/biosnap_cluster"
+ARMS = [("drugban_matched", "DrugBAN matched (2D)"),
+        ("full", "E3DTI full (3D)"),
+        ("shuffled_coords", "E3DTI shuffled coords")]
+SEEDS = [1, 2, 3]
+INK, GRID = "#1f2933", "#d6dbe1"
+COLOR = {"drugban_matched": "#7b9fd4", "full": "#e08a7d", "shuffled_coords": "#b9b2d9"}
+
+
+def style(ax):
+    ax.set_facecolor("white")
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(GRID)
+    ax.tick_params(colors=INK, labelsize=9)
+    ax.yaxis.grid(True, color=GRID, lw=0.7)
+    ax.set_axisbelow(True)
+
+
+def load_runs():
+    rows = []
+    for arm, label in ARMS:
+        for seed in SEEDS:
+            d = json.loads((RUNS / arm / f"seed_{seed}/results.json").read_text())
+            h = pd.read_csv(RUNS / arm / f"seed_{seed}/history.csv")
+            rows.append(dict(
+                arm=arm, label=label, seed=seed,
+                best_epoch=d["best_epoch"], epochs=d["config"]["epochs"],
+                val_auroc=d["validation"]["auroc"], val_auprc=d["validation"]["auprc"],
+                test_auroc=d["test"]["auroc"], test_auprc=d["test"]["auprc"],
+                threshold=d["test"]["threshold"], accuracy=d["test"]["accuracy"],
+                sensitivity=d["test"]["sensitivity"], specificity=d["test"]["specificity"],
+                precision=d["test"]["precision"], f1=d["test"]["f1"],
+                n_train=d["n_pairs"]["train"], n_val=d["n_pairs"]["val"], n_test=d["n_pairs"]["test"],
+                seconds=d["elapsed_seconds"], history=h,
+                audit=d["split_audit"]))
+    return pd.DataFrame(rows)
+
+
+def overlap_table(con):
+    """Share of test pairs whose drug and protein both appear in training."""
+    rows = []
+    for dataset, split in [("biosnap", "random"), ("biosnap", "cluster"),
+                           ("bindingdb", "random"), ("bindingdb", "cluster"),
+                           ("human", "random"), ("human", "cold")]:
+        q = """
+        WITH tr AS (SELECT DISTINCT did, pid FROM pairs
+                    WHERE dataset=? AND split=? AND frame='train'),
+             te AS (SELECT did, pid FROM pairs
+                    WHERE dataset=? AND split=? AND frame='test')
+        SELECT count(*) AS n,
+               avg(CASE WHEN te.did IN (SELECT did FROM tr) THEN 1 ELSE 0 END) AS drug_seen,
+               avg(CASE WHEN te.pid IN (SELECT pid FROM tr) THEN 1 ELSE 0 END) AS prot_seen,
+               avg(CASE WHEN te.did IN (SELECT did FROM tr)
+                         AND te.pid IN (SELECT pid FROM tr) THEN 1 ELSE 0 END) AS both_seen
+        FROM te"""
+        n, d, p, b = con.execute(q, [dataset, split] * 2).fetchone()
+        rows.append(dict(dataset=dataset, split=split, test_pairs=int(n),
+                         drug_seen=d, protein_seen=p, both_seen=b))
+    return pd.DataFrame(rows)
+
+
+def integrity_table(con):
+    rows = []
+    for dataset, split in [("biosnap", "random"), ("biosnap", "cluster"),
+                           ("bindingdb", "random"), ("bindingdb", "cluster"),
+                           ("human", "random"), ("human", "cold")]:
+        sizes = dict(con.execute(
+            "SELECT frame, count(*) FROM pairs WHERE dataset=? AND split=? GROUP BY frame",
+            [dataset, split]).fetchall())
+        dups = {}
+        for frame in ("train", "val", "test"):
+            dups[frame] = con.execute(
+                """SELECT count(*) - count(DISTINCT (did, pid)) FROM pairs
+                   WHERE dataset=? AND split=? AND frame=?""",
+                [dataset, split, frame]).fetchone()[0]
+        over = {}
+        for a, b in (("train", "val"), ("train", "test"), ("val", "test")):
+            over[f"{a}_{b}"] = con.execute(
+                """SELECT count(*) FROM (
+                     SELECT DISTINCT did, pid FROM pairs WHERE dataset=? AND split=? AND frame=?
+                     INTERSECT
+                     SELECT DISTINCT did, pid FROM pairs WHERE dataset=? AND split=? AND frame=?)""",
+                [dataset, split, a, dataset, split, b]).fetchone()[0]
+        rows.append(dict(dataset=dataset, split=split, **{f"n_{k}": v for k, v in sizes.items()},
+                         **{f"dup_{k}": v for k, v in dups.items()}, **over))
+    return pd.DataFrame(rows)
+
+
+def stereo_table(con):
+    q = """
+    WITH d AS (SELECT DISTINCT dataset, split, did FROM pairs)
+    SELECT d.dataset, d.split, count(*) AS drugs,
+           avg(CASE WHEN s.n_stereocentres > 0 THEN 1 ELSE 0 END) AS with_stereocentre
+    FROM d JOIN stereo s USING (did) GROUP BY 1, 2 ORDER BY 1, 2"""
+    return con.execute(q).df()
+
+
+def fig_overlap_and_collapse(overlap, runs, path):
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.2, 3.3), facecolor="white",
+                                   gridspec_kw={"width_ratios": [1.35, 1]})
+    sub = overlap.copy()
+    sub["name"] = sub.dataset + "/" + sub.split
+    sub = sub.sort_values("both_seen")
+    bars = ax1.barh(sub.name, sub.both_seen * 100, color="#7b9fd4", height=0.62)
+    bars[-1].set_color("#e08a7d"); bars[-2].set_color("#e08a7d")
+    for y, v in zip(range(len(sub)), sub.both_seen * 100):
+        ax1.text(v + 1.5, y, f"{v:.1f}%", va="center", fontsize=8.5, color=INK)
+    style(ax1); ax1.xaxis.grid(True, color=GRID, lw=0.7); ax1.yaxis.grid(False)
+    ax1.set_xlim(0, 112); ax1.set_xlabel("test pairs with drug and protein seen in training (%)", fontsize=9)
+    ax1.set_title("a   How much of each benchmark is recognition", loc="left", fontsize=10.5, color=INK, pad=10)
+
+    base = runs[runs.arm == "drugban_matched"]
+    x = np.arange(2)
+    for seed, g in base.groupby("seed"):
+        ax2.plot(x, [g.val_auroc.iloc[0], g.test_auroc.iloc[0]], "-o", ms=5,
+                 color="#7b9fd4", alpha=0.85, lw=1.6)
+    mv, mt = base.val_auroc.mean(), base.test_auroc.mean()
+    ax2.annotate(f"−{mv - mt:.3f} AUROC", xy=(0.5, (mv + mt) / 2), ha="center",
+                 fontsize=9.5, color=INK, fontweight="bold")
+    ax2.text(0, mv + 0.012, f"{mv:.3f}", ha="center", fontsize=9, color=INK)
+    ax2.text(1, mt - 0.025, f"{mt:.3f}", ha="center", fontsize=9, color=INK)
+    style(ax2); ax2.set_xticks(x); ax2.set_xticklabels(["validation\n(in-domain)", "test\n(unseen drugs + proteins)"], fontsize=9)
+    ax2.set_xlim(-0.35, 1.35); ax2.set_ylim(0.6, 0.94); ax2.set_ylabel("AUROC", fontsize=9)
+    ax2.set_title("b   2D baseline, BioSNAP cluster (3 seeds)", loc="left", fontsize=10.5, color=INK, pad=10)
+    fig.tight_layout(); fig.savefig(path, dpi=200, facecolor="white"); plt.close(fig)
+
+
+def fig_arms(runs, path):
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.2, 3.3), facecolor="white",
+                                   gridspec_kw={"width_ratios": [1, 1.15]})
+    order = [a for a, _ in ARMS]
+    labels = ["DrugBAN\nmatched (2D)", "E3DTI\nfull (3D)", "E3DTI\nshuffled coords"]
+    for i, arm in enumerate(order):
+        g = runs[runs.arm == arm]
+        m, s = g.test_auroc.mean(), g.test_auroc.std(ddof=1)
+        ax1.bar(i, m, yerr=s, capsize=4, color=COLOR[arm], width=0.6,
+                error_kw=dict(ecolor=INK, lw=1.1))
+        ax1.plot(np.full(3, i) + np.linspace(-0.14, 0.14, 3), g.test_auroc.values, "o",
+                 ms=4, color=INK, alpha=0.55, zorder=3)
+        ax1.text(i, m + s + 0.012, f"{m:.3f}", ha="center", fontsize=9, color=INK)
+    style(ax1); ax1.set_xticks(range(3)); ax1.set_xticklabels(labels, fontsize=8.5)
+    ax1.set_ylim(0.6, 0.79); ax1.set_ylabel("test AUROC", fontsize=9)
+    ax1.set_title("a   Held-out test, BioSNAP cluster", loc="left", fontsize=10.5, color=INK, pad=10)
+
+    for arm in order:
+        g = runs[runs.arm == arm]
+        hs = np.vstack([h.val_auroc.values for h in g.history])
+        ep = g.history.iloc[0].epoch.values
+        ax2.plot(ep, hs.mean(0), "-o", ms=3.5, lw=1.7, color=COLOR[arm],
+                 label=dict(ARMS)[arm])
+        ax2.fill_between(ep, hs.min(0), hs.max(0), color=COLOR[arm], alpha=0.18, lw=0)
+    style(ax2); ax2.set_xlabel("epoch", fontsize=9); ax2.set_ylabel("validation AUROC", fontsize=9)
+    ax2.legend(frameon=False, fontsize=8.5, loc="lower right")
+    ax2.set_title("b   Validation curves (mean, min–max over 3 seeds)", loc="left", fontsize=10.5, color=INK, pad=10)
+    fig.tight_layout(); fig.savefig(path, dpi=200, facecolor="white"); plt.close(fig)
+
+
+def main():
+    con = duckdb.connect(str(ROOT / "data/clean/dti.duckdb"), read_only=True)
+    runs = load_runs()
+    overlap, integrity, stereo = overlap_table(con), integrity_table(con), stereo_table(con)
+
+    summary = (runs.groupby(["arm", "label"])
+               .agg(test_auroc_mean=("test_auroc", "mean"), test_auroc_sd=("test_auroc", lambda s: s.std(ddof=1)),
+                    test_auprc_mean=("test_auprc", "mean"), test_auprc_sd=("test_auprc", lambda s: s.std(ddof=1)),
+                    val_auroc_mean=("val_auroc", "mean"), val_auroc_sd=("val_auroc", lambda s: s.std(ddof=1)),
+                    gpu_minutes=("seconds", lambda s: s.mean() / 60))
+               .reset_index())
+
+    def arm(a):
+        return runs[runs.arm == a].set_index("seed")
+
+    paired_full_base = (arm("full").test_auroc - arm("drugban_matched").test_auroc)
+    paired_full_shuf = (arm("full").test_auroc - arm("shuffled_coords").test_auroc)
+
+    out = {
+        "runs": runs.drop(columns=["history"]).to_dict("records"),
+        "summary": summary.to_dict("records"),
+        "overlap": overlap.to_dict("records"),
+        "integrity": integrity.to_dict("records"),
+        "stereo": stereo.to_dict("records"),
+        "paired_differences": {
+            "full_minus_baseline": {"per_seed": paired_full_base.round(6).to_dict(),
+                                    "mean": float(paired_full_base.mean()),
+                                    "sd": float(paired_full_base.std(ddof=1))},
+            "full_minus_shuffled": {"per_seed": paired_full_shuf.round(6).to_dict(),
+                                    "mean": float(paired_full_shuf.mean()),
+                                    "sd": float(paired_full_shuf.std(ddof=1))},
+        },
+        "baseline_collapse": {
+            "val_mean": float(arm("drugban_matched").val_auroc.mean()),
+            "test_mean": float(arm("drugban_matched").test_auroc.mean()),
+            "drop": float(arm("drugban_matched").val_auroc.mean() - arm("drugban_matched").test_auroc.mean()),
+        },
+        "split_sizes": {"train": int(runs.n_train.iloc[0]), "val": int(runs.n_val.iloc[0]),
+                        "test": int(runs.n_test.iloc[0])},
+        "total_gpu_minutes": float(runs.seconds.sum() / 60),
+        "store": json.loads((ROOT / "data/clean/manifest.json").read_text()),
+    }
+    (ROOT / "report/numbers.json").write_text(json.dumps(out, indent=2, default=float))
+
+    fig_overlap_and_collapse(overlap, runs, ROOT / "report/figures/fig1_split_audit.png")
+    fig_arms(runs, ROOT / "report/figures/fig2_results.png")
+
+    pd.set_option("display.width", 200, "display.max_columns", 50)
+    print(summary.round(4).to_string(index=False))
+    print()
+    print(overlap.round(4).to_string(index=False))
+    print()
+    print(integrity.to_string(index=False))
+    print()
+    print(stereo.round(4).to_string(index=False))
+    print()
+    print("full - baseline per seed:", paired_full_base.round(4).to_dict())
+    print("full - shuffled per seed:", paired_full_shuf.round(4).to_dict())
+    print("total GPU minutes:", round(out["total_gpu_minutes"], 1))
+    con.close()
+
+
+if __name__ == "__main__":
+    main()

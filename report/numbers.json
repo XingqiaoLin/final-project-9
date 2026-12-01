@@ -1,0 +1,493 @@
+{
+  "runs": [
+    {
+      "arm": "drugban_matched",
+      "label": "DrugBAN matched (2D)",
+      "seed": 1,
+      "best_epoch": 9,
+      "epochs": 10,
+      "val_auroc": 0.8842809224318658,
+      "val_auprc": 0.8949615029324713,
+      "test_auroc": 0.6800545963418481,
+      "test_auprc": 0.6991518537011792,
+      "threshold": 0.4744129776954651,
+      "accuracy": 0.634850166481687,
+      "sensitivity": 0.47240618101545256,
+      "specificity": 0.7991071428571429,
+      "precision": 0.7039473684210527,
+      "f1": 0.5653896961690885,
+      "n_train": 8787,
+      "n_val": 977,
+      "n_test": 901,
+      "seconds": 433.7517809867859,
+      "audit": {
+        "within_train_duplicates": 1,
+        "train_val_overlap": 0,
+        "train_test_overlap": 0,
+        "val_test_overlap": 0
+      }
+    },
+    {
+      "arm": "drugban_matched",
+      "label": "DrugBAN matched (2D)",
+      "seed": 2,
+      "best_epoch": 8,
+      "epochs": 10,
+      "val_auroc": 0.8864276729559748,
+      "val_auprc": 0.8909414216065898,
+      "test_auroc": 0.6822078997161778,
+      "test_auprc": 0.6994823888389198,
+      "threshold": 0.2608530521392822,
+      "accuracy": 0.6370699223085461,
+      "sensitivity": 0.4392935982339956,
+      "specificity": 0.8370535714285714,
+      "precision": 0.7316176470588235,
+      "f1": 0.5489655172413793,
+      "n_train": 8787,
+      "n_val": 977,
+      "n_test": 901,
+      "seconds": 432.9969503879547,
+      "audit": {
+        "within_train_duplicates": 1,
+        "train_val_overlap": 0,
+        "train_test_overlap": 0,
+        "val_test_overlap": 0
+      }
+    },
+    {
+      "arm": "drugban_matched",
+      "label": "DrugBAN matched (2D)",
+      "seed": 3,
+      "best_epoch": 8,
+      "epochs": 10,
+      "val_auroc": 0.8835136268343815,
+      "val_auprc": 0.8957121653572645,
+      "test_auroc": 0.6702440081993062,
+      "test_auprc": 0.696867591996752,
+      "threshold": 0.32721146941185,
+      "accuracy": 0.6159822419533851,
+      "sensitivity": 0.3995584988962472,
+      "specificity": 0.8348214285714286,
+      "precision": 0.7098039215686275,
+      "f1": 0.5112994350282486,
+      "n_train": 8787,
+      "n_val": 977,
+      "n_test": 901,
+      "seconds": 433.3847188949585,
+      "audit": {
+        "within_train_duplicates": 1,
+        "train_val_overlap": 0,
+        "train_test_overlap": 0,
+        "val_test_overlap": 0
+      }
+    },
+    {
+      "arm": "full",
+      "label": "E3DTI full (3D)",
+      "seed": 1,
+      "best_epoch": 9,
+      "epochs": 10,
+      "val_auroc": 0.8516477987421384,
+      "val_auprc": 0.867434430630829,
+      "test_auroc": 0.712718779564806,
+      "test_auprc": 0.7198895931250859,
+      "threshold": 0.34879931807518005,
+      "accuracy": 0.6725860155382908,
+      "sensitivity": 0.5739514348785872,
+      "specificity": 0.7723214285714286,
+      "precision": 0.7182320441988951,
+      "f1": 0.6380368098159509,
+      "n_train": 8787,
+      "n_val": 977,
+      "n_test": 901,
+      "seconds": 1127.9254033565521,
+      "audit": {
+        "within_train_duplicates": 1,
+        "train_val_overlap": 0,
+        "train_test_overlap": 0,
+        "val_test_overlap": 0
+      }
+    },
+    {
+      "arm": "full",
+      "label": "E3DTI full (3D)",
+      "seed": 2,
+      "best_epoch": 9,
+      "epochs": 10,
+      "val_auroc": 0.8453668763102724,
+      "val_auprc": 0.857120407746762,
+      "test_auroc": 0.7290484074424473,
+      "test_auprc": 0.7376025850080842,
+      "threshold": 0.2558634281158447,
+      "accuracy": 0.6748057713651499,
+      "sensitivity": 0.6931567328918322,
+      "specificity": 0.65625,
+      "precision": 0.6709401709401709,
+      "f1": 0.6818675352877307,
+      "n_train": 8787,
+      "n_val": 977,
+      "n_test": 901,
+      "seconds": 1129.5089664459229,
+      "audit": {
+        "within_train_duplicates": 1,
+        "train_val_overlap": 0,
+        "train_test_overlap": 0,
+        "val_test_overlap": 0
+      }
+    },
+    {
+      "arm": "full",
+      "label": "E3DTI full (3D)",
+      "seed": 3,
+      "best_epoch": 10,
+      "epochs": 10,
+      "val_auroc": 0.8439538784067087,
+      "val_auprc": 0.8645810711226134,
+      "test_auroc": 0.7287281220435193,
+      "test_auprc": 0.7441151354629695,
+      "threshold": 0.2876816689968109,
+      "accuracy": 0.6614872364039955,
+      "sensitivity": 0.7041942604856513,
+      "specificity": 0.6183035714285714,
+      "precision": 0.6510204081632653,
+      "f1": 0.6765641569459173,
+      "n_train": 8787,
+      "n_val": 977,
+      "n_test": 901,
+      "seconds": 1129.4972200393677,
+      "audit": {
+        "within_train_duplicates": 1,
+        "train_val_overlap": 0,
+        "train_test_overlap": 0,
+        "val_test_overlap": 0
+      }
+    },
+    {
+      "arm": "shuffled_coords",
+      "label": "E3DTI shuffled coords",
+      "seed": 1,
+      "best_epoch": 9,
+      "epochs": 10,
+      "val_auroc": 0.8512368972746331,
+      "val_auprc": 0.8638570616080773,
+      "test_auroc": 0.7168824897508672,
+      "test_auprc": 0.727089739919957,
+      "threshold": 0.3278435170650482,
+      "accuracy": 0.6703662597114317,
+      "sensitivity": 0.6445916114790287,
+      "specificity": 0.6964285714285714,
+      "precision": 0.6822429906542056,
+      "f1": 0.662883087400681,
+      "n_train": 8787,
+      "n_val": 977,
+      "n_test": 901,
+      "seconds": 1128.1838438510895,
+      "audit": {
+        "within_train_duplicates": 1,
+        "train_val_overlap": 0,
+        "train_test_overlap": 0,
+        "val_test_overlap": 0
+      }
+    },
+    {
+      "arm": "shuffled_coords",
+      "label": "E3DTI shuffled coords",
+      "seed": 2,
+      "best_epoch": 9,
+      "epochs": 10,
+      "val_auroc": 0.8455639412997903,
+      "val_auprc": 0.862001811075455,
+      "test_auroc": 0.720400701671397,
+      "test_auprc": 0.7356802233260589,
+      "threshold": 0.29829227924346924,
+      "accuracy": 0.6570477247502775,
+      "sensitivity": 0.6644591611479028,
+      "specificity": 0.6495535714285714,
+      "precision": 0.6572052401746725,
+      "f1": 0.6608122941822173,
+      "n_train": 8787,
+      "n_val": 977,
+      "n_test": 901,
+      "seconds": 1130.5832314491272,
+      "audit": {
+        "within_train_duplicates": 1,
+        "train_val_overlap": 0,
+        "train_test_overlap": 0,
+        "val_test_overlap": 0
+      }
+    },
+    {
+      "arm": "shuffled_coords",
+      "label": "E3DTI shuffled coords",
+      "seed": 3,
+      "best_epoch": 8,
+      "epochs": 10,
+      "val_auroc": 0.85062893081761,
+      "val_auprc": 0.869665231604349,
+      "test_auroc": 0.6948764191106906,
+      "test_auprc": 0.7025001827913322,
+      "threshold": 0.30305352807044983,
+      "accuracy": 0.6448390677025527,
+      "sensitivity": 0.6688741721854304,
+      "specificity": 0.6205357142857143,
+      "precision": 0.6405919661733616,
+      "f1": 0.6544276457883369,
+      "n_train": 8787,
+      "n_val": 977,
+      "n_test": 901,
+      "seconds": 1126.9712235927582,
+      "audit": {
+        "within_train_duplicates": 1,
+        "train_val_overlap": 0,
+        "train_test_overlap": 0,
+        "val_test_overlap": 0
+      }
+    }
+  ],
+  "summary": [
+    {
+      "arm": "drugban_matched",
+      "label": "DrugBAN matched (2D)",
+      "test_auroc_mean": 0.6775021680857773,
+      "test_auroc_sd": 0.006377291161508877,
+      "test_auprc_mean": 0.6985006115122836,
+      "test_auprc_sd": 0.0014238602188771073,
+      "val_auroc_mean": 0.8847407407407407,
+      "val_auroc_sd": 0.0015104604786539899,
+      "gpu_minutes": 7.222963612609439
+    },
+    {
+      "arm": "full",
+      "label": "E3DTI full (3D)",
+      "test_auroc_mean": 0.7234984363502575,
+      "test_auroc_sd": 0.009336830082704192,
+      "test_auprc_mean": 0.7338691045320465,
+      "test_auprc_sd": 0.012536880901558519,
+      "val_auroc_mean": 0.8469895178197064,
+      "val_auroc_sd": 0.004095586238023629,
+      "gpu_minutes": 18.81628661023246
+    },
+    {
+      "arm": "shuffled_coords",
+      "label": "E3DTI shuffled coords",
+      "test_auroc_mean": 0.7107198701776515,
+      "test_auroc_sd": 0.013833136306088718,
+      "test_auprc_mean": 0.7217567153457827,
+      "test_auprc_sd": 0.017220906939040298,
+      "val_auroc_mean": 0.8491432564640112,
+      "val_auroc_sd": 0.0031146474257662616,
+      "gpu_minutes": 18.809657216072083
+    }
+  ],
+  "overlap": [
+    {
+      "dataset": "biosnap",
+      "split": "random",
+      "test_pairs": 5480,
+      "drug_seen": 0.9757299270072993,
+      "protein_seen": 0.9976277372262774,
+      "both_seen": 0.9737226277372263
+    },
+    {
+      "dataset": "biosnap",
+      "split": "cluster",
+      "test_pairs": 901,
+      "drug_seen": 0.0,
+      "protein_seen": 0.0,
+      "both_seen": 0.0
+    },
+    {
+      "dataset": "bindingdb",
+      "split": "random",
+      "test_pairs": 9836,
+      "drug_seen": 0.8897925986173241,
+      "protein_seen": 0.9779381862545751,
+      "both_seen": 0.8692557950386336
+    },
+    {
+      "dataset": "bindingdb",
+      "split": "cluster",
+      "test_pairs": 1779,
+      "drug_seen": 0.0,
+      "protein_seen": 0.0,
+      "both_seen": 0.0
+    },
+    {
+      "dataset": "human",
+      "split": "random",
+      "test_pairs": 1191,
+      "drug_seen": 0.6397984886649875,
+      "protein_seen": 0.8094038623005877,
+      "both_seen": 0.4945424013434089
+    },
+    {
+      "dataset": "human",
+      "split": "cold",
+      "test_pairs": 311,
+      "drug_seen": 0.0,
+      "protein_seen": 0.0,
+      "both_seen": 0.0
+    }
+  ],
+  "integrity": [
+    {
+      "dataset": "biosnap",
+      "split": "random",
+      "n_train": 19189,
+      "n_test": 5480,
+      "n_val": 2740,
+      "dup_train": 3,
+      "dup_val": 0,
+      "dup_test": 0,
+      "train_val": 1,
+      "train_test": 3,
+      "val_test": 0
+    },
+    {
+      "dataset": "biosnap",
+      "split": "cluster",
+      "n_train": 8787,
+      "n_test": 901,
+      "n_val": 977,
+      "dup_train": 1,
+      "dup_val": 0,
+      "dup_test": 0,
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 0
+    },
+    {
+      "dataset": "bindingdb",
+      "split": "random",
+      "n_train": 34423,
+      "n_test": 9836,
+      "n_val": 4920,
+      "dup_train": 0,
+      "dup_val": 0,
+      "dup_test": 0,
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 0
+    },
+    {
+      "dataset": "bindingdb",
+      "split": "cluster",
+      "n_train": 13426,
+      "n_test": 1779,
+      "n_val": 1492,
+      "dup_train": 0,
+      "dup_val": 0,
+      "dup_test": 0,
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 0
+    },
+    {
+      "dataset": "human",
+      "split": "random",
+      "n_train": 4176,
+      "n_test": 1191,
+      "n_val": 598,
+      "dup_train": 0,
+      "dup_val": 0,
+      "dup_test": 0,
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 0
+    },
+    {
+      "dataset": "human",
+      "split": "cold",
+      "n_train": 3435,
+      "n_test": 311,
+      "n_val": 155,
+      "dup_train": 394,
+      "dup_val": 5,
+      "dup_test": 7,
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 12
+    }
+  ],
+  "stereo": [
+    {
+      "dataset": "bindingdb",
+      "split": "cluster",
+      "drugs": 8969,
+      "with_stereocentre": 0.459360017839224
+    },
+    {
+      "dataset": "bindingdb",
+      "split": "random",
+      "drugs": 14643,
+      "with_stereocentre": 0.4514785221607594
+    },
+    {
+      "dataset": "biosnap",
+      "split": "cluster",
+      "drugs": 3213,
+      "with_stereocentre": 0.4587612822906941
+    },
+    {
+      "dataset": "biosnap",
+      "split": "random",
+      "drugs": 4504,
+      "with_stereocentre": 0.47735346358792186
+    },
+    {
+      "dataset": "human",
+      "split": "cold",
+      "drugs": 1802,
+      "with_stereocentre": 0.4361820199778024
+    },
+    {
+      "dataset": "human",
+      "split": "random",
+      "drugs": 2710,
+      "with_stereocentre": 0.44206642066420665
+    }
+  ],
+  "paired_differences": {
+    "full_minus_baseline": {
+      "per_seed": {
+        "1": 0.032664,
+        "2": 0.046841,
+        "3": 0.058484
+      },
+      "mean": 0.04599626826448019,
+      "sd": 0.01293065193728606
+    },
+    "full_minus_shuffled": {
+      "per_seed": {
+        "1": -0.004164,
+        "2": 0.008648,
+        "3": 0.033852
+      },
+      "mean": 0.012778566172605902,
+      "sd": 0.01934142999865372
+    }
+  },
+  "baseline_collapse": {
+    "val_mean": 0.8847407407407407,
+    "test_mean": 0.6775021680857773,
+    "drop": 0.20723857265496337
+  },
+  "split_sizes": {
+    "train": 8787,
+    "val": 977,
+    "test": 901
+  },
+  "total_gpu_minutes": 134.54672231674195,
+  "store": {
+    "repo": "Xingqiao-2002/DTI",
+    "revision": "498c529b226f0229c5d54c06b07f1cade64e4a45",
+    "validation_split_seed": 0,
+    "rows": {
+      "pairs": 113816,
+      "drugs": 21833,
+      "proteins": 4528,
+      "structures": 4517,
+      "stereo": 21833
+    }
+  }
+}

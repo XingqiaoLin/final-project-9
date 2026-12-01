@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Does predicted 3D structure help drug–target prediction on unseen targets?</title>
+<style>
+  @page { size: letter; margin: 0.6in 0.65in; }
+  html { font-size: 9.15pt; }
+  body { font-family: "Charter", "Georgia", serif; color: #14181d; line-height: 1.33; margin: 0; }
+  h1 { font-size: 14.2pt; line-height: 1.22; margin: 0 0 2pt; letter-spacing: -0.01em; }
+  .byline { font-size: 9pt; color: #4a5560; margin-bottom: 9pt; }
+  h2 { font-size: 10pt; margin: 8.5pt 0 2.5pt; letter-spacing: 0.015em;
+       text-transform: uppercase; color: #0f1419; border-bottom: 0.8pt solid #c9d0d8; padding-bottom: 2pt; }
+  h3 { font-size: 9.6pt; margin: 5.5pt 0 1.5pt; font-style: italic; font-weight: 600; }
+  p { margin: 0 0 4pt; text-align: justify; hyphens: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 8.1pt; margin: 3pt 0 5pt;
+          font-family: "Helvetica Neue", Arial, sans-serif; }
+  th { text-align: right; font-weight: 600; border-bottom: 0.9pt solid #39424c; padding: 2.6pt 4pt; }
+  td { text-align: right; padding: 2.4pt 4pt; border-bottom: 0.4pt solid #dfe4ea; }
+  th:first-child, td:first-child { text-align: left; }
+  tbody tr:last-child td { border-bottom: 0.9pt solid #39424c; }
+  .num { font-variant-numeric: tabular-nums; }
+  strong { font-weight: 700; }
+  figure { margin: 5pt 0 6pt; page-break-inside: avoid; }
+  figure img { width: 100%; display: block; }
+  figcaption { font-size: 7.9pt; color: #3d4752; margin-top: 3pt; line-height: 1.33;
+               font-family: "Helvetica Neue", Arial, sans-serif; }
+  .caplabel { font-weight: 700; color: #14181d; }
+  .callout { border-left: 2.2pt solid #c0584a; padding: 3pt 0 3pt 7pt; margin: 5pt 0;
+             background: #fbf6f5; font-size: 9.1pt; }
+  .contrib { font-size: 8.5pt; border-top: 0.8pt solid #c9d0d8; padding-top: 5pt; margin-top: 10pt; color: #22282f; }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: 8.6pt; background: #f3f5f7; padding: 0 2px; }
+  .tight { margin-bottom: 3pt; }
+</style>
+</head>
+<body>
+
+<h1>Does predicted 3D structure help drug–target prediction on unseen targets?</h1>
+<div class="byline">
+  <strong>Team 9</strong> · Xingqiao Lin, Yogesh Panchal, Jessie Zhang, Anthony Wang ·
+  06-763, Fall 2026 · Code and data: <code>github.com/XingqiaoLin/final-project-9</code>
+</div>
+
+<h2>1. The question, and why an engineer cares</h2>
+
+<p>Drug–target interaction (DTI) models screen compounds against proteins before anyone runs an assay, and
+the value of such a screen lies entirely in <em>new</em> targets: a model that scores well only on proteins it
+has already seen tells a project team nothing. Recent DTI models add predicted 3D structure — AlphaFold protein
+models and RDKit conformers — on the argument that geometry determines binding. We asked a narrow, falsifiable
+version of that claim:
+<strong>on targets and compounds never seen in training, does predicted 3D geometry improve prediction,
+and if a model with geometry wins, is the geometry what is doing the work?</strong></p>
+
+<p>The second half is usually skipped, and it decides whether the first means anything. The two halves
+answered differently.</p>
+
+<h2>2. Data</h2>
+
+<p><strong>Source.</strong> The six standard DTI benchmark splits (BindingDB, BioSNAP, Human) as distributed
+by DrugBAN, re-published by our team on Hugging Face as <code>Xingqiao-2002/DTI</code> with two structure sets
+added: one RDKit ETKDGv3+MMFF94 conformer per compound, and one AlphaFold 3 monomer prediction per protein
+(v3.0.1, seed 1, UniRef90 MSA). Every number below is pinned to revision <code>498c529b</code>. Interaction CSVs
+and conformers are MIT licensed; the AF3 structures carry the AlphaFold 3 Output Terms of Use, reproduced in the
+zip.</p>
+
+<p><strong>Arrived versus survived.</strong> Of DrugBAN's 27,464 BioSNAP rows, <strong>27,409 survived</strong>
+(55 dropped, 0.20%). The losses are structural, not statistical: 11 proteins of 4,528 have no AF3 prediction
+because at 4,128–7,073 residues they exceeded 48 GB of GPU memory, and 1 compound of 21,833 (nitroprusside,
+an iron nitrosyl complex) has no RDKit conformer. No row moved between splits and no column was altered.
+Across all six splits the store holds <strong>113,816 pair-rows, 21,833 compounds, 4,528 proteins and 4,517
+structures</strong>; median mean-pLDDT is 84.6, so the structures are mostly confident — but they are
+<em>predictions</em>, which is the hypothesis under test, not an assumption.</p>
+
+<p><strong>Validation, and what it found.</strong> We audited the shipped files before training rather than
+trusting them. First, exact <code>(SMILES, Protein)</code> duplication and cross-frame leakage:
+<code>human/cold</code> ships <strong>394 duplicated training rows</strong> (11.5% of that training set), 5
+duplicated validation rows, 7 duplicated test rows, and <strong>12 pairs in both validation and test</strong> —
+3.9% of a 311-row test set, feeding model selection straight into the reported metric.
+<code>biosnap/random</code> carries 3 duplicate training rows and 3 train∩test pairs (0.05%, below the
+resolution of our comparison); the cluster splits are clean. <code>--clean-splits</code> exposes this but is
+<em>off by default</em>, since the shipped rows are what keeps results comparable with published numbers, and
+cleaned runs go to a separate directory so the two cannot be confused.</p>
+
+<p>Second, the measurement that motivates the project: how many test pairs are built from a drug <em>and</em>
+a protein already seen in training (Figure 1a). On <strong>BioSNAP random, 97.4%</strong> of test pairs are
+recognition, not generalisation; BindingDB random 86.9%, Human random 49.5%. On the cluster and cold splits it
+is <strong>0.0%</strong> on both entities, verified exactly. Hence every result we report is on
+<strong>BioSNAP cluster</strong> (train 8,787 / validation 977 / test 901) — DrugBAN's hierarchical-clustering
+cross-domain split, not ours and not shuffled, where the test domain is disjoint by construction.</p>
+
+<h2>3. Model, baselines, and the split</h2>
+
+<p><strong>E3DTI.</strong> Both branches are E(3)-equivariant graph networks (EGNN, 4 layers each) whose
+messages read only the RBF expansion of interatomic distance, so the encoder is invariant to rotation and
+translation by construction rather than by augmentation. The drug branch runs over a fully connected atom graph
+from the RDKit conformer; the protein branch over a residue graph of AlphaFold Cα coordinates with k=16 spatial
+neighbours and pLDDT as a node feature, so the model can learn to discount disordered regions. The embeddings
+meet in DrugBAN's bilinear attention layer and MLP decoder, unmodified.</p>
+
+<p><strong>Three baselines, not one.</strong> A trivial baseline and a strong baseline answer different
+objections, so we ran both. <em>Trivial</em> (CPU, seconds): predict the training prevalence for every pair;
+logistic regression on the drug's 1024-bit Morgan fingerprint alone; and logistic regression on fingerprint
+plus amino-acid composition. <em>Strong</em>: a 2D DrugBAN reimplementation — molecular GCN over the covalent
+bond graph plus a 1-D CNN over sequence — <strong>widened to 1,649,040 parameters against E3DTI's 1,646,686,
+a gap of 0.14%</strong>, pinned by a test that fails above 2%. Without matched capacity, a win for E3DTI could
+just mean it was the bigger model. It is a reimplementation inside our pipeline rather than the official DrugBAN
+repository — a deliberate trade: the six protocol items that must match for a comparison to mean anything (split
+membership, seeds, early-stopping rule, validation-selected threshold, metric implementation, duplicate
+handling) are identical by construction, at the cost of comparability with <em>published</em> numbers, which we
+therefore never place in the same table.</p>
+
+<p><strong>The control that decides the question.</strong> Beating a 2D model does not show that
+<em>geometry</em> helped — the architectures differ in several ways at once. So the deciding arm is
+<code>shuffled_coords</code>: architecture, parameter count and code path identical to the full model, with
+coordinates randomly reassigned among each graph's nodes <em>on every forward pass</em>. A model scoring the same
+under it was not using the geometry. We fixed the rule before seeing any test number: full E3DTI had to (i) beat
+the capacity-matched 2D baseline and (ii) beat the shuffled arm by more than seed-to-seed variation. Only
+validation AUROC selects a checkpoint; test labels are touched once, after selection, and the decision threshold
+is also chosen on validation.</p>
+
+<figure>
+  <img src="figures/fig1_split_audit.png" alt="Benchmark overlap audit and the validation-to-test collapse">
+  <figcaption><span class="caplabel">Figure 1.</span>
+  <strong>(a)</strong> Share of test pairs whose drug <em>and</em> protein both appear in training, by benchmark
+  split. The random splits are largely recognition; the cluster and cold splits hold out both entities exactly.
+  <strong>(b)</strong> The capacity-matched 2D baseline on BioSNAP cluster, three seeds: validation AUROC
+  0.885 collapses to 0.678 on test, −0.207, the moment it meets unseen drugs and proteins. Both panels are
+  regenerated by <code>scripts/make_report_numbers.py</code> from the DuckDB store and the committed run files.
+  </figcaption>
+</figure>
+
+<h2>4. How the data work and the model work fit together</h2>
+
+<p>The project has one spine: <strong>a measurement in the data determined the experiment, and a bug in the
+data pipeline would have invalidated it.</strong></p>
+
+<p>The 97.4% overlap figure sent every run to the cluster split. On BioSNAP random the numbers would have been
+high (AUROC near 0.9), stable, and nearly meaningless for the question we asked. The split is a measured data
+decision, not a convention inherited from the benchmark.</p>
+
+<div class="callout">
+<p class="tight"><strong>A course practice caught a real mistake.</strong> The cluster splits ship no validation
+file, so our loader carved 10% out of <code>source_train.csv</code> — and passed the <em>training seed</em> as
+the carve-out's <code>random_state</code>. Seeds 1/2/3 therefore trained against near-disjoint validation sets:
+only <strong>9 of 977 BioSNAP-cluster validation pairs (0.9%) were common to all three</strong>. Because
+validation selects both the checkpoint and the decision threshold, our "seed spread" was model variance
+<em>plus</em> split-resampling variance, reported in one column as if it were the first. A data-integrity audit
+written to check the benchmark found it in our own code. The fix pins the carve-out to a fixed seed (overlap
+100%, guarded by <code>tests/test_split_stability.py</code>), and every cluster-split run produced before that
+commit was discarded and re-run. The error bars in Figure 2 exist because of this fix.</p>
+</div>
+
+<p>A second data property exposed a model limitation. E(3) includes reflection, which preserves every
+interatomic distance, so a distance-only drug encoder <em>cannot distinguish a molecule from its mirror
+image</em> — <code>tests/test_chirality.py</code> asserts the embeddings are identical to the last bit, not
+merely close. Querying the store, <strong>47.7% of BioSNAP-random compounds have a defined stereocentre</strong>
+(45.9% on cluster), and enantiomers routinely differ in activity, so for nearly half the compounds the drug
+branch is blind to information that matters. The fix reads the tetrahedral tag from the molecular graph rather
+than the coordinates — geometry cannot carry it, since reflection is what destroys it — behind
+<code>--drug-chirality</code>, off by default so earlier runs stay bit-for-bit reproducible.</p>
+
+<h2>5. Results</h2>
+
+<p>All arms: BioSNAP cluster, 10 epochs, seeds 1/2/3, matched capacity and matched training budget,
+134.5 GPU-minutes in total on a Colab T4.</p>
+
+<table>
+<thead><tr><th>Arm</th><th>Validation AUROC</th><th>Test AUROC</th><th>Test AUPRC</th><th>GPU min/run</th></tr></thead>
+<tbody>
+<tr><td>Prevalence (constant score)</td><td class="num">—</td><td class="num">0.500</td><td class="num">0.526</td><td class="num">&lt;0.1</td></tr>
+<tr><td>Morgan fingerprint only (LR)</td><td class="num">0.654</td><td class="num">0.516</td><td class="num">0.526</td><td class="num">&lt;0.1</td></tr>
+<tr><td>Fingerprint + AA composition (LR)</td><td class="num">0.674</td><td class="num">0.530</td><td class="num">0.540</td><td class="num">&lt;0.1</td></tr>
+<tr><td>DrugBAN matched, 2D (strong baseline)</td><td class="num">0.885 ± 0.002</td><td class="num">0.678 ± 0.006</td><td class="num">0.699 ± 0.001</td><td class="num">7.2</td></tr>
+<tr><td><strong>E3DTI full (3D)</strong></td><td class="num">0.847 ± 0.004</td><td class="num"><strong>0.723 ± 0.009</strong></td><td class="num">0.734 ± 0.013</td><td class="num">18.8</td></tr>
+<tr><td>E3DTI, coordinates shuffled</td><td class="num">0.849 ± 0.003</td><td class="num">0.711 ± 0.014</td><td class="num">0.722 ± 0.017</td><td class="num">18.8</td></tr>
+</tbody>
+</table>
+
+<p>Mean ± sample standard deviation over three seeds. The logistic-regression baselines are deterministic given
+the split, so their seed spread is exactly zero: the seed changes only the solver's random state, which does not
+move a converged convex problem.</p>
+
+<p><strong>The trivial baselines sit near chance.</strong> At 0.530 test AUROC, fingerprint-plus-composition is
+barely above a coin flip, against 0.674 on validation — the clearest statement of what the cluster split costs:
+features that work in-domain stop working when both entities are new. Both deep models clear it by a wide
+margin, so they are doing real work.</p>
+
+<p><strong>Condition (i) passed.</strong> E3DTI beats the capacity-matched 2D baseline by
+<strong>+0.046 test AUROC</strong>. Paired by seed, the difference is +0.033, +0.047, +0.058 — the same sign on
+every seed, roughly five times the baseline's seed spread of 0.006. We regard this as real.</p>
+
+<p><strong>Condition (ii) failed.</strong> Full minus shuffled is <strong>+0.0128, with a paired standard
+deviation of 0.0193</strong>, and the sign is not stable: shuffled wins seed 1 (−0.004), full wins seeds 2 and 3
+(+0.009, +0.034). Three seeds cannot separate this from noise.</p>
+
+<div class="callout">
+<p class="tight"><strong>The supportable conclusion is therefore split, and only one half is the one we expected:
+the 3D-aware architecture generalises better out-of-domain than a capacity-matched 2D model, but the predicted
+coordinates cannot be shown to contribute anything.</strong> Destroying which atom sits where, every forward
+pass, does not measurably hurt the model.</p>
+</div>
+
+<p>Without the shuffle control, the honest-looking report from this same data would have been "predicted 3D
+structure helps on unseen targets, +0.046 AUROC" — a clean claim with the wrong mechanism behind it. Whatever
+E3DTI does better comes from elsewhere: the message-passing scheme, the protein contact graph, or the richer
+atom featurisation. Note also the <strong>inversion</strong>: the 2D baseline wins on validation (0.885 vs
+0.847) and loses on test (0.678 vs 0.723). A model that looks better in-distribution generalises worse — and on
+the random split, where 97.4% of test pairs are recognition, this would have been invisible.</p>
+
+<figure>
+  <img src="figures/fig2_results.png" alt="Test AUROC by arm and validation curves">
+  <figcaption><span class="caplabel">Figure 2.</span>
+  <strong>(a)</strong> Held-out test AUROC on BioSNAP cluster; bars are the mean of three seeds, whiskers the
+  sample standard deviation, dots the individual seeds. The full-versus-shuffled gap is smaller than the spread.
+  <strong>(b)</strong> Validation AUROC per epoch, mean with min–max band. The 2D baseline converges faster and
+  higher on validation and still loses on test. No arm had converged at 10 epochs.
+  </figcaption>
+</figure>
+
+<h3>Failure cases</h3>
+
+<p><strong>The hypothesis itself is the first failure:</strong> we prespecified two conditions, one failed, and
+we report it rather than dropping the control. <strong>Second, chirality:</strong> for the 45.9% of
+BioSNAP-cluster compounds with a defined stereocentre, the drug encoder provably returns identical embeddings for
+a molecule and its mirror image, so any enantiomer pair with opposite activity is a guaranteed error — a failure
+located in the architecture, not merely suspected. <strong>Third,</strong> the baseline's −0.207
+validation-to-test collapse (Figure 1b) is the failure mode the field is exposed to: reported in-domain, these
+models look excellent.</p>
+
+<h3>Limitations</h3>
+
+<p><strong>Ten epochs, not 50,</strong> to fit the compute budget; every arm got the same budget, so the
+comparison is fair, but none converged and the ordering could change with longer training.
+<strong>Three seeds.</strong> Enough to establish the +0.046 baseline gap, not enough to resolve +0.013.
+<strong>Protein contact topology survives the shuffle.</strong> The k-NN edges are built once from true
+coordinates and are not rebuilt, so for the protein branch the precise claim is that continuous geometry
+<em>beyond the contact graph</em> contributes nothing; the drug graph is fully connected, so the drug side is a
+clean test. Rebuilding protein edges from shuffled coordinates is the single most valuable run left.
+<strong>One dataset.</strong> BioSNAP cluster only; the full matrix is roughly 277 GPU-hours.
+<strong>Not comparable with published DrugBAN.</strong> Our baseline is a reimplementation, by design.</p>
+
+<h3>Figures shown in the talk that this zip does not regenerate</h3>
+
+<p>Two slides came from teammates' runs on a protocol our notes do not fully record, so we flag them rather than
+fold them into the tables above. The six-benchmark E3DTI-versus-DrugBAN bar chart (BioSNAP cluster 0.656 vs
+0.563 AUROC; BindingDB cluster 0.497 vs 0.539; Human cold 0.803 vs 0.851) used the official DrugBAN
+implementation and a different training budget — which is why its BioSNAP-cluster numbers differ from the
+capacity-matched experiment here, and why the two must not be read as one table. The MMseqs2 identity audit (17%
+of BioSNAP-cluster test proteins above 50% global identity to training, versus 100% on BioSNAP random) measures
+sequence similarity, a weaker and more informative criterion than the exact-entity overlap in Figure 1a, and
+corroborates it. Neither is regenerated by <code>reproduce.sh</code>.</p>
+
+<h2>6. Systems and toolchains</h2>
+
+<p><strong>Reproducible environment.</strong> <code>uv</code> with a committed <code>uv.lock</code> pins every
+dependency, including torch 2.15 and RDKit 2026.03.3. Not decoration: free GPU sessions died three times and
+wiped <code>/kaggle/working</code>, and rebuilding an identical environment in one command is what made the
+re-runs comparable with the lost ones.</p>
+
+<p><strong>Data store.</strong> <code>scripts/build_data_store.py</code> downloads the pinned revision and
+writes a <strong>DuckDB database plus Parquet files</strong> (<code>pairs</code>, <code>drugs</code>,
+<code>proteins</code>, <code>structures</code>, <code>stereo</code>) with a row-count manifest. Every count in
+Sections 2 and 4 is a SQL query against that store, not a number typed into prose: the overlap table, the
+duplication table and the 47.7% stereocentre figure regenerate on each run.</p>
+
+<p><strong>Validation as a gate, not a report.</strong> <code>e3dti.data.audit_splits</code> runs before
+training and writes into every <code>results.json</code>, so each run records what its data looked like;
+<code>--clean-splits</code> refuses to proceed if leakage survives cleaning.</p>
+
+<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 26
+unit tests, written as correctness gates rather than coverage: batch-independence and E(3)-invariance are
+asserted numerically, the 2D baseline's predictions are asserted <em>exactly</em> unchanged under rotation and
+reflection, and the parameter-matching test fails if the architectures drift more than 2% apart.
+<code>test_split_stability.py</code> exists because of the validation-carve-out bug in Section 4 —
+<strong>the practice that caught it was writing an audit of someone else's data and pointing it at our
+own</strong>. A padding-mask bug in the attention layer, found the same way, had let a prediction depend on the
+largest graph in its batch.</p>
+
+<p><strong>Experiment tracking and crash tolerance.</strong> Each run writes <code>history.csv</code> every
+epoch and a <code>results.json</code> whose presence marks it complete, so the matrix runner can be re-issued
+until everything finishes. <code>--resume</code> restores model, optimizer, scheduler, early-stopping counters
+and RNG state, and is verified against a real <code>SIGKILL</code> by <code>scripts/verify_resume.py</code>
+rather than assumed to work. An unplanned check on that discipline: the baseline arm ran once before a session
+loss and once after, returning identical metrics to four decimals with the same best epoch.</p>
+
+<p><strong>Uncertainty.</strong> Every claim is paired by seed and carries a sample standard deviation, which
+is what let us separate a +0.046 effect we trust from a +0.013 one we do not.
+<strong>No LLM component:</strong> we claim none — we considered an extraction pipeline, but it would not have
+passed the deletion test for this question, and an unchecked LLM would have added surface without evidence.</p>
+
+<h2>7. Reproducing this report</h2>
+
+<p>From the zip: <code>uv sync</code>, then <code>bash reproduce.sh</code>. It builds the data store from the
+pinned revision, runs the 26 tests, recomputes the trivial baselines, and regenerates
+<code>report/numbers.json</code> and both figures from the committed run artifacts — about ten minutes on a
+laptop CPU, no GPU and no API key. Every number in this document is in <code>numbers.json</code>. Re-training
+the three deep arms is GPU work (<code>docs/results.md</code> has the commands, ~135 GPU-minutes on a T4); the
+<code>results.json</code> and <code>history.csv</code> of all nine runs are committed, and
+<code>make_report_numbers.py</code> re-verifies each run's reported best epoch against its own history before
+using it.</p>
+
+<p class="contrib"><strong>Contributions.</strong>
+<strong>Xingqiao Lin</strong> led the protein branch and built the shared dataset — the AlphaFold 3 predictions
+for 4,517 proteins, the RDKit conformers, and the Hugging Face release — and wrote the original training
+notebook. <strong>Yogesh Panchal</strong> led the drug branch and the experimental design: the
+shuffled-coordinate control, the capacity-matched baseline, the chirality limitation and its fix, the data
+integrity audit and the validation-split bug, the resume/matrix infrastructure, the DuckDB store, and this
+document. <strong>Jessie Zhang</strong> led the trivial baselines and the widened-DrugBAN parameter counting.
+<strong>Anthony Wang</strong> led the MMseqs2 sequence-identity leakage audit and the protein-clustered
+analysis. All four reviewed the final claims and the limitations.
+<em>Generative AI disclosure:</em> Claude (Anthropic) was used as a coding assistant throughout —
+drafting and refactoring pipeline code, tests and this document — under author review; it is a development
+tool here, not a component of the system, and every reported number was produced by the committed code.</p>
+
+</body>
+</html>

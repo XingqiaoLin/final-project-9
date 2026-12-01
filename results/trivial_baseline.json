@@ -1,0 +1,66 @@
+{
+  "n_pairs": {
+    "train": 8787,
+    "val": 977,
+    "test": 901
+  },
+  "train_positive_rate": 0.5121201775349948,
+  "test_positive_rate": 0.5027746947835738,
+  "prevalence": {
+    "test_auroc": 0.5,
+    "test_auprc": 0.5027746947835738,
+    "note": "constant score; AUROC is 0.5 by construction and AUPRC is the test positive rate"
+  },
+  "drug_only": {
+    "per_seed": [
+      {
+        "seed": 1,
+        "val_auroc": 0.6544129979035639,
+        "test_auroc": 0.5163641201513718,
+        "test_auprc": 0.5257787959493612
+      },
+      {
+        "seed": 2,
+        "val_auroc": 0.6544129979035639,
+        "test_auroc": 0.5163641201513718,
+        "test_auprc": 0.5257787959493612
+      },
+      {
+        "seed": 3,
+        "val_auroc": 0.6544129979035639,
+        "test_auroc": 0.5163641201513718,
+        "test_auprc": 0.5257787959493612
+      }
+    ],
+    "test_auroc_mean": 0.5163641201513718,
+    "test_auroc_sd": 0.0,
+    "test_auprc_mean": 0.5257787959493612,
+    "val_auroc_mean": 0.6544129979035639
+  },
+  "fp_plus_aac": {
+    "per_seed": [
+      {
+        "seed": 1,
+        "val_auroc": 0.6744234800838574,
+        "test_auroc": 0.530387693156733,
+        "test_auprc": 0.5401428947900404
+      },
+      {
+        "seed": 2,
+        "val_auroc": 0.6744234800838574,
+        "test_auroc": 0.530387693156733,
+        "test_auprc": 0.5401428947900404
+      },
+      {
+        "seed": 3,
+        "val_auroc": 0.6744234800838574,
+        "test_auroc": 0.530387693156733,
+        "test_auprc": 0.5401428947900404
+      }
+    ],
+    "test_auroc_mean": 0.530387693156733,
+    "test_auroc_sd": 0.0,
+    "test_auprc_mean": 0.5401428947900404,
+    "val_auroc_mean": 0.6744234800838574
+  }
+}
