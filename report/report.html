@@ -81,13 +81,12 @@ resolution of our comparison); the cluster splits are clean. <code>--clean-split
 <em>off by default</em>, since the shipped rows are what keeps results comparable with published numbers, and
 cleaned runs go to a separate directory so the two cannot be confused.</p>
 
-<p>A train-only audit also turned out to be the wrong audit. Validation selects the checkpoint <em>and</em> the
-threshold, so a test protein seen in validation is leakage the training-overlap column cannot see. Measuring it:
-<code>human/cold</code> reports 0.0% protein overlap with training, as "cold" promises, yet <strong>60 of its
-123 validation proteins also appear in test, covering 41.5% of its test rows</strong> — a far larger problem
-than the 12 duplicated pairs, and in the same split. <strong>Our two cluster splits are 0.0% on this
-measurement as well</strong>, which is why the result below is unaffected and why the check was worth running
-rather than assuming.</p>
+<p>A train-only audit also turned out to be the wrong audit: validation selects the checkpoint <em>and</em> the
+threshold, so a test protein seen there is leakage the training column cannot see. <code>human/cold</code>
+reports 0.0% protein overlap with training, as "cold" promises, yet <strong>60 of its 123 validation proteins
+are also test proteins, covering 41.5% of its test rows</strong> — a far larger problem than the 12 duplicated
+pairs, in the same split. <strong>Our two cluster splits are 0.0% here too</strong>, so the result below is
+unaffected — which is why the check was worth running rather than assuming.</p>
 
 <p>Second, the measurement that motivates the project: how many test pairs are built from a drug <em>and</em>
 a protein already seen in training (Figure 1a). On <strong>BioSNAP random, 97.4%</strong> of test pairs are
@@ -105,10 +104,9 @@ from the RDKit conformer; the protein branch over a residue graph of AlphaFold C
 neighbours and pLDDT as a node feature, so the model can learn to discount disordered regions. The embeddings
 meet in DrugBAN's bilinear attention layer and MLP decoder, unmodified.</p>
 
-<p><strong>Three baselines, not one.</strong> A trivial baseline and a strong baseline answer different
-objections, so we ran both. <em>Trivial</em> (CPU, seconds): predict the training prevalence for every pair;
-logistic regression on the drug's 1024-bit Morgan fingerprint alone; and logistic regression on fingerprint
-plus amino-acid composition. <em>Strong</em>: a 2D DrugBAN reimplementation — molecular GCN over the covalent
+<p><strong>Three baselines, not one.</strong> A trivial and a strong baseline answer different objections, so
+we ran both. <em>Trivial</em> (CPU, seconds): the training prevalence for every pair; logistic regression on the
+drug's 1024-bit Morgan fingerprint alone; and the same plus amino-acid composition. <em>Strong</em>: a 2D DrugBAN reimplementation — molecular GCN over the covalent
 bond graph plus a 1-D CNN over sequence — <strong>widened to 1,649,040 parameters against E3DTI's 1,646,686,
 a gap of 0.14%</strong>, pinned by a test that fails above 2%. Without matched capacity, a win for E3DTI could
 just mean it was the bigger model. It is a reimplementation inside our pipeline rather than the official DrugBAN
@@ -239,24 +237,30 @@ models look excellent.</p>
 
 <p><strong>Ten epochs, not 50,</strong> to fit the compute budget; every arm got the same budget, so the
 comparison is fair, but none converged and the ordering could change with longer training.
-<strong>Three seeds.</strong> Enough to establish the +0.046 baseline gap, not enough to resolve +0.013.
-<strong>Protein contact topology survives the shuffle.</strong> The k-NN edges are built once from true
-coordinates and are not rebuilt, so for the protein branch the precise claim is that continuous geometry
+<strong>Three seeds.</strong> Enough for the +0.046 gap, not enough to resolve +0.013.
+<strong>Protein contact topology survives the shuffle:</strong> the k-NN edges are built once from true
+coordinates and not rebuilt, so for the protein branch the precise claim is that continuous geometry
 <em>beyond the contact graph</em> contributes nothing; the drug graph is fully connected, so the drug side is a
-clean test. Rebuilding protein edges from shuffled coordinates is the single most valuable run left.
+clean test. Rebuilding protein edges from shuffled coordinates is the most valuable run left.
 <strong>One dataset.</strong> BioSNAP cluster only; the full matrix is roughly 277 GPU-hours.
 <strong>Not comparable with published DrugBAN.</strong> Our baseline is a reimplementation, by design.</p>
 
 <h3>Figures shown in the talk that this zip does not regenerate</h3>
 
-<p>Two slides came from teammates' runs on a protocol our notes do not fully record, so we flag them rather than
-fold them into the tables above. The six-benchmark E3DTI-versus-DrugBAN bar chart (BioSNAP cluster 0.656 vs
-0.563 AUROC; BindingDB cluster 0.497 vs 0.539; Human cold 0.803 vs 0.851) used the official DrugBAN
-implementation and a different training budget — which is why its BioSNAP-cluster numbers differ from the
-capacity-matched experiment here, and why the two must not be read as one table. The MMseqs2 identity audit (17%
-of BioSNAP-cluster test proteins above 50% global identity to training, versus 100% on BioSNAP random) measures
-sequence similarity, a weaker and more informative criterion than the exact-entity overlap in Figure 1a, and
-corroborates it. Neither is regenerated by <code>reproduce.sh</code>.</p>
+<p>Two slides came from teammates' runs, and we checked what we could rather than restating them. The
+<strong>MMseqs2 identity audit</strong> (17% of BioSNAP-cluster test proteins above 50% identity to the
+training/tuning set, versus 100% on BioSNAP random) measures sequence similarity — weaker and more informative
+than the exact-entity overlap in Figure 1a, and it agrees with it. Its population checks out against our store:
+the six per-split counts on that slide (1,439 / 356 / 1,816 / 468 / 773 / 207) are exactly the unique test
+proteins per split. The identity values themselves are not regenerated here.</p>
+
+<p>The <strong>six-benchmark bar chart</strong> we report with a warning. Its DrugBAN in-domain bars coincide
+with DrugBAN's <em>published</em> values (BindingDB 0.960 vs published 0.960±0.001; Human 0.983 vs a published
+"≫0.98"), while its cluster bars do not (0.563 and 0.539, vs published 0.654±0.023 and 0.575±0.025). We could
+not establish which bars are our runs and which are quoted, and a chart mixing the two is exactly the
+comparison <code>docs/experiment_protocol.md</code> forbids. That unresolved provenance — not merely a
+different budget — is why its BioSNAP-cluster numbers must not be read alongside the capacity-matched table,
+where every arm went through one loader and one trainer. Resolving it is the first thing we would do next.</p>
 
 <h2>6. Systems and toolchains</h2>
 
@@ -272,7 +276,7 @@ Sections 2 and 4 is a SQL query against that store, not a number typed into pros
 duplication table and the 47.7% stereocentre figure regenerate on each run.</p>
 
 <p><strong>Validation as a gate, not a report.</strong> <code>e3dti.data.audit_splits</code> runs before
-training and writes into every <code>results.json</code>, so each run records what its data looked like;
+training and writes into every <code>results.json</code>, so each run records what its data looked like, and
 <code>--clean-splits</code> refuses to proceed if leakage survives cleaning.</p>
 
 <p><strong>Version control and review.</strong> The work is a pull request against the team repository with 26
@@ -298,14 +302,12 @@ passed the deletion test for this question, and an unchecked LLM would have adde
 
 <h2>7. Reproducing this report</h2>
 
-<p>From the zip: <code>uv sync</code>, then <code>bash reproduce.sh</code>. It builds the data store from the
-pinned revision, runs the 26 tests, recomputes the trivial baselines, and regenerates
-<code>report/numbers.json</code> and both figures from the committed run artifacts — about ten minutes on a
-laptop CPU, no GPU and no API key. Every number in this document is in <code>numbers.json</code>. Re-training
-the three deep arms is GPU work (<code>docs/results.md</code> has the commands, ~135 GPU-minutes on a T4); the
-<code>results.json</code> and <code>history.csv</code> of all nine runs are committed, and
-<code>make_report_numbers.py</code> re-verifies each run's reported best epoch against its own history before
-using it.</p>
+<p><code>uv sync --frozen</code>, then <code>bash reproduce.sh</code>: builds the data store from the pinned
+revision, runs the 26 tests, recomputes the trivial baselines, and regenerates <code>report/numbers.json</code>
+and both figures — ten minutes on a laptop CPU, no GPU, no API key, and a second run writes a byte-identical
+<code>numbers.json</code>. Re-training the three deep arms is GPU work (~135 T4-minutes; commands in
+<code>docs/results.md</code>); all nine runs' artifacts are committed, and the generator re-verifies each run's
+best epoch against its own history before using it.</p>
 
 <p class="contrib"><strong>Contributions.</strong>
 <strong>Xingqiao Lin</strong> led the protein branch and built the shared dataset — the AlphaFold 3 predictions
