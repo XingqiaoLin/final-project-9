@@ -286,7 +286,8 @@
       "test_pairs": 5480,
       "drug_seen": 0.9757299270072993,
       "protein_seen": 0.9976277372262774,
-      "both_seen": 0.9737226277372263
+      "both_seen": 0.9737226277372263,
+      "protein_in_val": 0.7198905109489051
     },
     {
       "dataset": "biosnap",
@@ -294,7 +295,8 @@
       "test_pairs": 901,
       "drug_seen": 0.0,
       "protein_seen": 0.0,
-      "both_seen": 0.0
+      "both_seen": 0.0,
+      "protein_in_val": 0.0
     },
     {
       "dataset": "bindingdb",
@@ -302,7 +304,8 @@
       "test_pairs": 9836,
       "drug_seen": 0.8897925986173241,
       "protein_seen": 0.9779381862545751,
-      "both_seen": 0.8692557950386336
+      "both_seen": 0.8692557950386336,
+      "protein_in_val": 0.9012810085400569
     },
     {
       "dataset": "bindingdb",
@@ -310,7 +313,8 @@
       "test_pairs": 1779,
       "drug_seen": 0.0,
       "protein_seen": 0.0,
-      "both_seen": 0.0
+      "both_seen": 0.0,
+      "protein_in_val": 0.0
     },
     {
       "dataset": "human",
@@ -318,7 +322,8 @@
       "test_pairs": 1191,
       "drug_seen": 0.6397984886649875,
       "protein_seen": 0.8094038623005877,
-      "both_seen": 0.4945424013434089
+      "both_seen": 0.4945424013434089,
+      "protein_in_val": 0.32829554995801846
     },
     {
       "dataset": "human",
@@ -326,7 +331,8 @@
       "test_pairs": 311,
       "drug_seen": 0.0,
       "protein_seen": 0.0,
-      "both_seen": 0.0
+      "both_seen": 0.0,
+      "protein_in_val": 0.41479099678456594
     }
   ],
   "integrity": [

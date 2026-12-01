@@ -74,8 +74,19 @@ def overlap_table(con):
                          AND te.pid IN (SELECT pid FROM tr) THEN 1 ELSE 0 END) AS both_seen
         FROM te"""
         n, d, p, b = con.execute(q, [dataset, split] * 2).fetchone()
+        # Entity overlap with VALIDATION, not just training. Validation selects
+        # the checkpoint and the decision threshold, so a test protein seen
+        # there is leakage too -- and it is invisible to the train-only audit
+        # above, which reports 0.0% for human/cold while 41.5% of its test rows
+        # use a protein its validation set contains.
+        v = con.execute(
+            """SELECT avg(CASE WHEN pid IN (SELECT DISTINCT pid FROM pairs
+                   WHERE dataset=? AND split=? AND frame='val') THEN 1 ELSE 0 END)
+               FROM pairs WHERE dataset=? AND split=? AND frame='test'""",
+            [dataset, split] * 2).fetchone()[0]
         rows.append(dict(dataset=dataset, split=split, test_pairs=int(n),
-                         drug_seen=d, protein_seen=p, both_seen=b))
+                         drug_seen=d, protein_seen=p, both_seen=b,
+                         protein_in_val=v))
     return pd.DataFrame(rows)
 
 

@@ -81,6 +81,14 @@ resolution of our comparison); the cluster splits are clean. <code>--clean-split
 <em>off by default</em>, since the shipped rows are what keeps results comparable with published numbers, and
 cleaned runs go to a separate directory so the two cannot be confused.</p>
 
+<p>A train-only audit also turned out to be the wrong audit. Validation selects the checkpoint <em>and</em> the
+threshold, so a test protein seen in validation is leakage the training-overlap column cannot see. Measuring it:
+<code>human/cold</code> reports 0.0% protein overlap with training, as "cold" promises, yet <strong>60 of its
+123 validation proteins also appear in test, covering 41.5% of its test rows</strong> — a far larger problem
+than the 12 duplicated pairs, and in the same split. <strong>Our two cluster splits are 0.0% on this
+measurement as well</strong>, which is why the result below is unaffected and why the check was worth running
+rather than assuming.</p>
+
 <p>Second, the measurement that motivates the project: how many test pairs are built from a drug <em>and</em>
 a protein already seen in training (Figure 1a). On <strong>BioSNAP random, 97.4%</strong> of test pairs are
 recognition, not generalisation; BindingDB random 86.9%, Human random 49.5%. On the cluster and cold splits it
