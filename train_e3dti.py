@@ -73,6 +73,13 @@ def parse_args():
         "mirror image -- and ~45%% of benchmark drugs have a stereocentre.",
     )
     parser.add_argument(
+        "--deterministic",
+        action="store_true",
+        help="ask torch for order-independent kernels and fail rather than "
+        "fall back. Off by default: the committed runs were made without it, "
+        "and on CUDA it can change which kernel runs. See seed_everything.",
+    )
+    parser.add_argument(
         "--masked-protein-norm",
         action="store_true",
         help="2D baseline only: compute the protein CNN's BatchNorm statistics "
@@ -122,12 +129,35 @@ def choose_device(requested):
     return torch.device("cpu")
 
 
-def seed_everything(seed):
+def seed_everything(seed, deterministic=False):
+    """Seed every generator the run draws from.
+
+    `deterministic` additionally asks torch for kernels whose output does not
+    depend on scheduling. It is off by default and must stay off to reproduce
+    the committed runs, which were made without it: on CUDA the flag can select
+    a different kernel for the same operation, and a different kernel is a
+    different summation order.
+
+    It is not cosmetic here. Both encoders aggregate messages with
+    `index_add_`, and every node receives several, so the indices are full of
+    duplicates. CUDA does not fix the order in which duplicate indices
+    accumulate, which is why a rerun of a GPU arm lands within about 1e-3 of
+    the committed figure rather than on it exactly. On CPU the same code is
+    bit-reproducible, which is what scripts/verify_training_determinism.py
+    checks. If a deterministic kernel is unavailable torch raises rather than
+    quietly carrying on, and that is the behaviour we want from this flag.
+    """
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
+    if deterministic:
+        # Must be set before the first CUDA matmul; harmless on CPU.
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+        torch.use_deterministic_algorithms(True)
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
 
 
 CHECKPOINT_NAME = "last.pt"
@@ -138,6 +168,13 @@ CHECKPOINT_NAME = "last.pt"
 # explained by it simply being the larger model. Verified by
 # tests/test_drugban_baseline.py, which fails if the gap exceeds 2%.
 MATCHED_BASELINE_DIM = 202
+
+# Base seed for --max-*-pairs subsampling, deliberately not the training seed.
+# A cap decides which rows are in a frame, which is split membership, and
+# membership has to be identical across seeds or the reported spread stops
+# being model variance. Offset per frame so train/val/test draw different
+# subsets, and fixed so seeds 1/2/3 draw the same ones.
+CAP_SEED = 0
 
 ARCHITECTURES = ("e3dti", "drugban", "drugban_matched")
 
@@ -173,6 +210,35 @@ def build_model(args):
     )
 
 
+def run_arm_name(config):
+    """The name identifying one experimental arm, from a run's own config.
+
+    One definition, used both to lay out the output directory and to group
+    finished runs afterwards. They were separate, and the copy in
+    scripts/summarize_results.py grouped on `ablation` alone: a
+    `--arch drugban_matched` run and an `--arch e3dti --ablation full` run both
+    record `ablation: "full"`, so the baseline and the 3D model were averaged
+    into a single row. Nothing in the report came through that path, but it
+    ships in the zip and the table it printed looked ordinary.
+
+    Takes a mapping so it works on `vars(args)` during a run and on
+    `results.json["config"]` long after.
+    """
+    arch = config.get("arch", "e3dti")
+    name = config["ablation"] if arch == "e3dti" else arch
+    if config.get("drug_chirality"):
+        name += "_chiral"
+    if config.get("masked_protein_norm"):
+        name += "_maskednorm"
+    return name
+
+
+def run_dataset_name(config):
+    """Dataset and split, with cleaned runs kept in their own directory."""
+    suffix = "_cleaned" if config.get("clean_splits") else ""
+    return f"{config['dataset']}_{config['split']}{suffix}"
+
+
 def capture_rng_state():
     """Batch order and dropout draw from these, so a resumed run must restore
     them or it is not the same run the seed promised."""
@@ -205,6 +271,16 @@ def save_checkpoint(path, payload):
 
 
 def stratified_cap(frame, maximum, seed):
+    """Take a stratified subsample of `frame`, keyed to `seed`.
+
+    `seed` here must not be the training seed. Which rows a cap keeps is split
+    membership, and docs/experiment_protocol.md requires membership to be
+    identical across seeds so that seed spread measures model variance alone.
+    Keying this to the training seed is the same defect as the validation
+    carve-out bug in the report's Section 4, and it would be harder to notice:
+    it only bites when a cap is in force, which is exactly the quick smoke runs
+    nobody audits. See CAP_SEED.
+    """
     if maximum is None or maximum >= len(frame):
         return frame.reset_index(drop=True)
     if maximum < frame["Y"].nunique():
@@ -247,7 +323,7 @@ def prepare_data(args):
         "test": args.max_test_pairs,
     }
     frames = {
-        name: stratified_cap(frame, caps[name], args.seed + i)
+        name: stratified_cap(frame, caps[name], CAP_SEED + i)
         for i, (name, frame) in enumerate(frames.items())
     }
 
@@ -333,7 +409,7 @@ def main():
     args = parse_args()
     if args.split not in VALID_SPLITS[args.dataset]:
         raise ValueError(f"{args.dataset} supports {VALID_SPLITS[args.dataset]}, not {args.split!r}")
-    seed_everything(args.seed)
+    seed_everything(args.seed, deterministic=args.deterministic)
     device = choose_device(args.device)
     # The cleaned and shipped versions of a split are different experiments and
     # must not share a directory: results.json is what --resume uses to decide a
@@ -341,12 +417,8 @@ def main():
     # other.
     output = (
         Path(args.output_root)
-        / f"{args.dataset}_{args.split}{'_cleaned' if args.clean_splits else ''}"
-        / (
-            (args.ablation if args.arch == "e3dti" else args.arch)
-            + ("_chiral" if args.drug_chirality else "")
-            + ("_maskednorm" if args.masked_protein_norm else "")
-        )
+        / run_dataset_name(vars(args))
+        / run_arm_name(vars(args))
         / f"seed_{args.seed}"
     )
     output.mkdir(parents=True, exist_ok=True)

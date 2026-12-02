@@ -17,7 +17,10 @@ def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", choices=["bindingdb", "biosnap", "human"], default="biosnap")
     parser.add_argument("--split", default="random")
-    parser.add_argument("--seed", type=int, default=42)
+    # No --seed. read_splits deliberately takes none: the cluster validation
+    # carve-out is pinned to a fixed seed so membership is identical across
+    # training seeds, and tests/test_split_stability.py asserts the signature
+    # stays that way. An unused --seed here invited the opposite conclusion.
     return parser.parse_args()
 
 

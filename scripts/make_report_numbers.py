@@ -56,6 +56,18 @@ def verify_run(arm, seed, result, history):
     numbers.json records it rather than merely asserting it was small.
     """
     where = f"{arm}/seed_{seed}"
+    # scripts/finalize_run.py sets this when it recovers numbers from a run
+    # that was killed before its epoch loop ended. Such a run is legitimate to
+    # look at and not legitimate to average into an arm: it had a shorter
+    # budget than the arm it would sit in, and the matched budget is the whole
+    # basis of the comparison. The flag existed for this check; nothing was
+    # performing it.
+    if result.get("finalized_early"):
+        raise SystemExit(
+            f"{where}: results.json is marked finalized_early, so this run was "
+            "stopped before its epoch budget was spent. Re-run it or drop it; "
+            "do not average it into an arm."
+        )
     argmax = int(np.argmax(history["val_auroc"].values)) + 1
     if argmax != result["best_epoch"]:
         raise SystemExit(
@@ -135,6 +147,21 @@ def trivial_table():
             .format(t["prevalence"]["test_auprc"], t["test_positive_rate"])
         )
     return rows, t
+
+
+def identity_table():
+    """Sequence-identity audit, loaded from the file the script writes.
+
+    Kept out of this module because it takes about three minutes of alignment
+    and everything else here is a SQL query. reproduce.sh runs it first.
+    """
+    path = ROOT / "results/protein_identity.json"
+    if not path.exists():
+        raise SystemExit(
+            f"{path} is missing; run scripts/protein_identity_audit.py first "
+            "(reproduce.sh does this in step 4)"
+        )
+    return json.loads(path.read_text())
 
 
 def full_matrix_cost(con, runs):
@@ -326,6 +353,7 @@ def main():
         "runs": runs.drop(columns=["history"]).to_dict("records"),
         "summary": summary.to_dict("records"),
         "trivial_baselines": trivial,
+        "protein_identity": identity_table(),
         "trivial_baseline_pairs": trivial_raw["n_pairs"],
         "overlap": overlap.to_dict("records"),
         "integrity": integrity.to_dict("records"),

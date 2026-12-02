@@ -24,6 +24,10 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from train_e3dti import run_arm_name, run_dataset_name  # noqa: E402
+
 REPOSITORY = Path(__file__).resolve().parent.parent
 
 # Ordered by what the project would most regret not having.
@@ -150,13 +154,27 @@ def parse_args():
 def results_path(
     output_root: Path, dataset, split, arch, ablation, seed, clean, chiral
 ) -> Path:
-    # Mirrors train_e3dti.py: baselines occupy the ablation slot, because an
-    # ablation name means nothing for a model with no geometry.
-    leaf = (ablation if arch == "e3dti" else arch) + ("_chiral" if chiral else "")
+    """Where train_e3dti.py would put this run's results.
+
+    Built by train_e3dti.run_arm_name rather than restated here. The restated
+    copy had gone stale: it predated --masked-protein-norm and so left the
+    "_maskednorm" suffix off. Because --resume treats an existing results.json
+    as proof a run is finished, a masked-norm entry in the matrix would have
+    been looked up at the shipped run's path, found that run's results, and
+    been skipped as already done.
+    """
+    config = {
+        "dataset": dataset, "split": split, "arch": arch, "ablation": ablation,
+        "clean_splits": clean, "drug_chirality": chiral,
+        # The matrix has no masked-norm entries today. Spelled out rather than
+        # omitted so that adding one is a one-line change here and not a silent
+        # collision with the run above it.
+        "masked_protein_norm": False,
+    }
     return (
         output_root
-        / f"{dataset}_{split}{'_cleaned' if clean else ''}"
-        / leaf
+        / run_dataset_name(config)
+        / run_arm_name(config)
         / f"seed_{seed}"
         / "results.json"
     )
@@ -238,7 +256,7 @@ def main() -> int:
         data = json.loads(path.read_text())
         config = data["config"]
         print(
-            f"  {config['dataset']}/{config['split']} {config['ablation']} "
+            f"  {run_dataset_name(config)} {run_arm_name(config)} "
             f"seed={config['seed']} best_epoch={data['best_epoch']} "
             f"AUROC={data['test']['auroc']:.4f} AUPRC={data['test']['auprc']:.4f}"
         )
