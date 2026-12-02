@@ -192,6 +192,26 @@ def control_strength_table():
     return report
 
 
+def selection_set_table():
+    """What selecting on an in-domain validation set costs, from its script."""
+    path = ROOT / "results/selection_set.json"
+    if not path.exists():
+        raise SystemExit(
+            f"{path} is missing; run scripts/selection_set_audit.py first "
+            "(reproduce.sh does this in step 4)"
+        )
+    report = json.loads(path.read_text())
+    regimes = {entry["regime"]: entry for entry in report["regimes"]}
+    # The document reports the shipped carve-out as in-domain and the
+    # protein-disjoint one as matching the test condition. If either stopped
+    # being true the paragraph would be describing something else.
+    if regimes["in-domain"]["val_rows_on_a_training_protein"] < 0.9:
+        raise SystemExit("the shipped carve-out is no longer in-domain")
+    if regimes["cold"]["val_rows_on_a_training_protein"] > 0.0:
+        raise SystemExit("the protein-disjoint carve-out is no longer disjoint")
+    return report
+
+
 def full_matrix_cost(con, runs):
     """What the 72-run matrix would have cost, derived rather than asserted.
 
@@ -383,6 +403,7 @@ def main():
         "trivial_baselines": trivial,
         "protein_identity": identity_table(),
         "control_strength": control_strength_table(),
+        "selection_set": selection_set_table(),
         "trivial_baseline_pairs": trivial_raw["n_pairs"],
         "overlap": overlap.to_dict("records"),
         "integrity": integrity.to_dict("records"),

@@ -89,6 +89,16 @@ def parse_args():
         "reproducible; see e3dti.model.MaskedBatchNorm1d.",
     )
     parser.add_argument(
+        "--protein-disjoint-val",
+        action="store_true",
+        help="carve the cluster split's validation set out as whole proteins, "
+        "so the set every selection decision reads is out-of-domain the way "
+        "the test set is. The shipped carve-out splits rows, leaving 99.7%% of "
+        "biosnap/cluster validation rows on a training protein against 0.0%% of "
+        "test rows. Off by default so the committed runs stay reproducible; "
+        "see e3dti.data.protein_disjoint_carve.",
+    )
+    parser.add_argument(
         "--scramble-protein-graph",
         action="store_true",
         help="build the protein's k-NN edges from permuted coordinates, so the "
@@ -247,8 +257,16 @@ def run_arm_name(config):
 
 
 def run_dataset_name(config):
-    """Dataset and split, with cleaned runs kept in their own directory."""
+    """Dataset and split, with runs on different data kept apart.
+
+    Both suffixes change which rows are in which frame, so they belong here
+    and not in the arm name: two arms are only comparable when they saw the
+    same split, and a shared directory would let --resume treat one as the
+    other's finished run.
+    """
     suffix = "_cleaned" if config.get("clean_splits") else ""
+    if config.get("protein_disjoint_val"):
+        suffix += "_coldval"
     return f"{config['dataset']}_{config['split']}{suffix}"
 
 
@@ -317,7 +335,12 @@ def prepare_data(args):
             "main/protein_af3/protein_ca.npz",
         ],
     )
-    frames = read_splits(root, args.dataset, args.split)
+    frames = read_splits(
+        root,
+        args.dataset,
+        args.split,
+        protein_disjoint_val=getattr(args, "protein_disjoint_val", False),
+    )
     # Audit the files as shipped, before any cleaning, so the record in
     # results.json always describes what the published split actually contains.
     original_audit = audit_splits(frames)

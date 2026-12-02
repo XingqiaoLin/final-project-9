@@ -183,22 +183,83 @@ def protein_graph(sequence, xyz, plddt, geometry_neighbors=True, scramble_seed=N
 VALIDATION_SPLIT_SEED = 0
 
 
-def read_splits(data_root, dataset, split):
+def protein_disjoint_carve(source, fraction=0.1, seed=VALIDATION_SPLIT_SEED):
+    """Carve a validation set out of `source` whose proteins are unseen.
+
+    The shipped carve-out splits rows, which leaves 99.7% of biosnap/cluster
+    validation rows on a protein that is also in training and 94.2% on a drug
+    that is. Test rows are at 0.0% on both. So the checkpoint and the decision
+    threshold were being selected on a set that is almost entirely recognition,
+    to support a claim about pairs where neither entity has been seen, which is
+    the objection this project raises against the random splits.
+
+    It is not a hypothetical mismatch. Across arms the two metrics disagree in
+    direction: the 2D baseline wins validation by +0.038 and loses test by
+    -0.046. A selection rule reading only validation prefers the arm that
+    generalises worse.
+
+    Whole proteins move to validation, greedily until the row target is met, so
+    validation is a miniature of the test condition rather than a sample of the
+    training one. Residual drug overlap is not removed: taking out every
+    training row sharing a drug with validation would cost a large part of a
+    small training set, and the protein axis is the one the split clusters on.
+    scripts/validation_domain_audit.py reports what overlap is left.
+
+    Keyed to `seed`, which defaults to VALIDATION_SPLIT_SEED and must not be
+    the training seed: see the note on that constant.
+    """
+    if not 0 < fraction < 1:
+        raise ValueError(f"fraction must be in (0, 1), not {fraction}")
+    counts = source.groupby("Protein").size().sort_index()
+    proteins = counts.index.to_numpy().copy()
+    np.random.default_rng(seed).shuffle(proteins)
+    target = fraction * len(source)
+    held, total = [], 0
+    for protein in proteins:
+        if total >= target:
+            break
+        held.append(protein)
+        total += int(counts[protein])
+    held = set(held)
+    in_validation = source["Protein"].isin(held)
+    train = source[~in_validation].reset_index(drop=True)
+    validation = source[in_validation].reset_index(drop=True)
+    if validation["Y"].nunique() < 2 or train["Y"].nunique() < 2:
+        raise ValueError(
+            "the protein-disjoint carve-out left a frame with one class; "
+            "a different seed or fraction is needed for this split"
+        )
+    return train, validation
+
+
+def read_splits(data_root, dataset, split, protein_disjoint_val=False):
     directory = Path(data_root) / "main" / dataset / split
     if split == "cluster":
         source = pd.read_csv(directory / "source_train.csv")
-        train, validation = train_test_split(
-            source,
-            test_size=0.1,
-            random_state=VALIDATION_SPLIT_SEED,
-            stratify=source["Y"],
-        )
+        if protein_disjoint_val:
+            train, validation = protein_disjoint_carve(source)
+        else:
+            train, validation = train_test_split(
+                source,
+                test_size=0.1,
+                random_state=VALIDATION_SPLIT_SEED,
+                stratify=source["Y"],
+            )
         frames = {
             "train": train.reset_index(drop=True),
             "val": validation.reset_index(drop=True),
             "test": pd.read_csv(directory / "target_test.csv"),
         }
     else:
+        if protein_disjoint_val:
+            raise ValueError(
+                f"protein_disjoint_val carves a validation set out of "
+                f"source_train.csv, which only the cluster splits have; "
+                f"{split!r} ships its own validation file. human/cold's is "
+                f"already protein-disjoint (0.0% overlap with training) and a "
+                f"random split's is in-domain by design, so silently doing "
+                f"nothing here would be the wrong answer either way"
+            )
         frames = {
             name: pd.read_csv(directory / f"{name}.csv")
             for name in ("train", "val", "test")

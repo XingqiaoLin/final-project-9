@@ -135,8 +135,13 @@ class ReportNumbersTests(unittest.TestCase):
         cold = by[("human", "cold")]
         self.assert_present(f"{100 * cold['share_at_or_above_100pct']:.1f}%",
                             "human/cold byte-identical test proteins")
-        self.assert_present(f"{100 * cold['share_at_or_above_50pct']:.1f}%",
-                            "human/cold at or above 50% identity")
+        # The document used to give human/cold's share at or above 50% identity
+        # as well, and no longer does: the byte-identical figure makes the same
+        # point harder, and the space went to the selection-set finding. This
+        # file checks that the figures the document states agree with
+        # numbers.json, not that it states every figure available, so the
+        # assertion goes with the sentence rather than the sentence being kept
+        # alive to satisfy it.
         for dataset in ("biosnap", "bindingdb"):
             median = by[(dataset, "cluster")]["median_best_identity"]
             self.assert_present(f"{median:.2f}", f"{dataset} cluster median")

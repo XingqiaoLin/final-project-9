@@ -38,6 +38,7 @@ echo "== 4/$TOTAL  baselines, audits, then numbers and figures"
 uv run python scripts/trivial_baseline.py
 uv run python scripts/protein_identity_audit.py
 uv run python scripts/control_strength_audit.py
+uv run python scripts/selection_set_audit.py
 uv run python scripts/make_report_numbers.py
 # Again, now that numbers.json exists: this module compares the document with
 # it, and step 3 can only skip it when a clean-room run has deleted the file.
@@ -59,6 +60,7 @@ Done.
   results/trivial_baseline.json  the trivial baselines, retrained here
   results/protein_identity.json  sequence-identity audit of every split
   results/control_strength.json  how much the geometry controls remove
+  results/selection_set.json     what selecting on in-domain validation costs
   data/clean/dti.duckdb          queryable store (also Parquet beside it)
 MSG
 

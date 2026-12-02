@@ -12,6 +12,47 @@ Use the same fixed CSV split for every seed. Seeds change initialization,
 dropout, and batch order, not train/validation/test membership. Report test
 AUROC and AUPRC as mean +/- sample standard deviation, plus the number of seeds.
 
+## The validation set
+
+The cluster splits ship no validation file, so one is carved out of
+`source_train.csv`. Two things have gone wrong there, and only the first is
+fixed in the committed runs.
+
+**Fixed.** The carve-out once used the training seed as its `random_state`, so
+seeds 1/2/3 trained against near-disjoint validation sets and the reported
+spread mixed split resampling into model variance. It is pinned to
+`VALIDATION_SPLIT_SEED` now and guarded by `tests/test_split_stability.py`.
+
+**Not fixed in the committed runs.** Splitting rows leaves the validation set
+in-domain while the test set is not. On biosnap/cluster, 99.7% of validation
+rows sit on a protein that is also in training and 94.8% on a drug that is;
+for test rows both are 0.0%. The checkpoint and the decision threshold are
+both chosen on that set, so every selection decision was made in-domain to
+support an out-of-domain claim, which is the objection this project raises
+against the random splits.
+
+It is not hypothetical. `scripts/selection_set_audit.py` sweeps the
+regularisation of the fingerprint-plus-composition baseline over seven values
+under two carve-outs of the same pool:
+
+| carve-out | ranks candidates like test (Spearman) | picks | test AUROC |
+|---|---|---|---|
+| shipped, rows | **-0.71** | worst in grid | 0.538 |
+| protein-disjoint | +0.39 | best in grid | 0.592 |
+
+The selection set alone is worth +0.054 test AUROC, more than the +0.046 this
+project reports as its headline. Across the deep arms the same disagreement is
+visible: the 2D baseline wins validation by +0.038 and loses test by -0.046.
+
+`--protein-disjoint-val` carves whole proteins instead. Prefer it for any claim
+about unseen targets. It is off by default because the committed runs were made
+without it, and it changes split membership, so its runs go to a
+`*_coldval` directory and must not be tabulated beside the others. Note when
+reporting it that it changes the selection set *and* about 1% of the training
+rows, so the comparison is between carve-outs, not selection alone. Residual
+drug overlap is unchanged at 94.8%: removing it would cost a large part of a
+small training set, and the split clusters on the protein axis.
+
 ## Geometry ablations
 
 All E3DTI ablations keep the BAN and decoder fixed. These are controlled E3DTI

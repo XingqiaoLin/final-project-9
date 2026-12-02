@@ -83,7 +83,7 @@ def main():
                         ("fp_plus_aac", lambda f: np.hstack(f))]:
         per_seed = []
         for seed in SEEDS:
-            model = LogisticRegression(max_iter=3000, C=1.0, random_state=seed, n_jobs=-1)
+            model = LogisticRegression(max_iter=3000, C=1.0, random_state=seed)
             model.fit(build(feats["train"]), y["train"])
             p_val = model.predict_proba(build(feats["val"]))[:, 1]
             p_test = model.predict_proba(build(feats["test"]))[:, 1]

@@ -14,7 +14,7 @@ that discussion, kept so it does not live only on GitHub.
 | Regeneration | `uv sync --frozen && bash reproduce.sh`, about 20 CPU-minutes, no GPU and no API key |
 | Full regeneration | `bash reproduce.sh --with-training` also retrains the three deep arms and compares them with the committed figures (GPU, ~135 T4-minutes) |
 | Verification | unzipped into an empty directory with the venv and every generated file deleted; `numbers.json`, `trivial_baseline.json`, `protein_identity.json` and both figures come back byte-identical |
-| Tests | 85, all passing |
+| Tests | 96, all passing |
 | Zip | 147 MB against a 500 MB limit, no secrets, `data/raw` and `data/clean` included |
 | Canvas | team agreement, proposal and status check confirmed submitted |
 
@@ -91,8 +91,35 @@ and the handicap fell on the arm that lost condition (i). The document reports
 If nobody runs it the document is still correct, because it states the
 limitation and the bound.
 
-**A second experiment, worth about an hour, and the more interesting of the
-two.** `notebooks/colab_scrambled_graph.ipynb`, same single click. It runs
+**The largest open item, worth about an hour.**
+`notebooks/colab_cold_validation.ipynb`, one click.
+
+The cluster splits ship no validation file, so one is carved out of
+`source_train.csv` by splitting rows. That leaves **99.7% of biosnap/cluster
+validation rows on a protein that is also in training**, and 94.8% on a drug
+that is, against 0.0% for test rows on both. The checkpoint and the decision
+threshold are both chosen on that set. So every selection decision in the
+project was made in-domain to support a claim about pairs where neither entity
+has been seen, which is the objection we raise against the random splits.
+
+It is measured, not suspected. `scripts/selection_set_audit.py` sweeps the
+regularisation of the fingerprint-plus-composition baseline over seven values
+under two carve-outs of the same pool. The in-domain set orders the candidates
+anti-correlated with the test set, Spearman -0.71, and picks the worst in the
+grid: 0.538 where 0.596 was available. A protein-disjoint carve-out ranks them
++0.39 and picks the best. The selection set alone is worth **+0.054 test
+AUROC**, more than our +0.046 headline. The deep arms show the same
+disagreement from the other side: the baseline wins validation by +0.038 and
+loses test by -0.046.
+
+What the sweep cannot give is the size or the direction on the deep arms, which
+select an epoch rather than a regularisation strength.
+`--protein-disjoint-val` implements the fix and the notebook runs both arms,
+three seeds, about 80 minutes. Honest caveat for whatever we write: the flag
+changes the selection set *and* about 1% of the training rows, so it compares
+two carve-outs rather than isolating selection.
+
+**A second experiment, worth about an hour.** `notebooks/colab_scrambled_graph.ipynb`, same single click. It runs
 `--ablation shuffled_coords --scramble-protein-graph`, three seeds.
 
 Why it matters: the deciding arm of the whole report is the shuffled one, and

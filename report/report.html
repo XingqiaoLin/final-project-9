@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <title>Does predicted 3D structure help drug–target prediction on unseen targets?</title>
 <style>
-  @page { size: letter; margin: 0.6in 0.65in; }
+  @page { size: letter; margin: 0.55in 0.6in; }
   html { font-size: 9.0pt; }
-  body { font-family: "Charter", "Georgia", serif; color: #14181d; line-height: 1.28; margin: 0; }
+  body { font-family: "Charter", "Georgia", serif; color: #14181d; line-height: 1.26; margin: 0; }
   h1 { font-size: 14.2pt; line-height: 1.22; margin: 0 0 2pt; letter-spacing: -0.01em; }
   .byline { font-size: 9pt; color: #4a5560; margin-bottom: 9pt; }
   h2 { font-size: 10pt; margin: 7.5pt 0 2.5pt; letter-spacing: 0.015em;
        text-transform: uppercase; color: #0f1419; border-bottom: 0.8pt solid #c9d0d8; padding-bottom: 2pt; }
   h3 { font-size: 9.6pt; margin: 5.5pt 0 1.5pt; font-style: italic; font-weight: 600; }
-  p { margin: 0 0 3.7pt; text-align: justify; hyphens: auto; }
+  p { margin: 0 0 3.5pt; text-align: justify; hyphens: auto; }
   table { border-collapse: collapse; width: 100%; font-size: 8.1pt; margin: 3pt 0 5pt;
           font-family: "Helvetica Neue", Arial, sans-serif; }
   th { text-align: right; font-weight: 600; border-bottom: 0.9pt solid #39424c; padding: 2.6pt 4pt; }
@@ -21,8 +21,8 @@
   tbody tr:last-child td { border-bottom: 0.9pt solid #39424c; }
   .num { font-variant-numeric: tabular-nums; }
   strong { font-weight: 700; }
-  figure { margin: 5pt 0 6pt; page-break-inside: avoid; }
-  figure img { width: 82%; display: block; margin: 0 auto; }
+  figure { margin: 4pt 0 5pt; page-break-inside: avoid; }
+  figure img { width: 66%; display: block; margin: 0 auto; }
   figcaption { font-size: 7.9pt; color: #3d4752; margin-top: 3pt; line-height: 1.33;
                font-family: "Helvetica Neue", Arial, sans-serif; }
   .caplabel { font-weight: 700; color: #14181d; }
@@ -115,10 +115,9 @@ meet in DrugBAN's bilinear attention layer and MLP decoder, unmodified.</p>
 we ran both. <em>Trivial</em> (CPU, seconds): the training prevalence for every pair; logistic regression on the
 drug's 1024-bit Morgan fingerprint alone; and the same plus amino-acid composition. <em>Strong</em>: a 2D DrugBAN reimplementation (molecular GCN over the covalent
 bond graph plus a 1-D CNN over sequence), widened to 1,649,040 parameters against E3DTI's 1,646,686,
-a gap of 0.14%, pinned by a test that fails above 2%. On parameters that actually take a gradient the
-baseline is the larger model, by 2.2%: E3DTI's EGNN returns node features and discards its updated
-coordinates, so each branch's final coordinate MLP (33,280 parameters) moves nothing. That direction does
-not flatter us. Without matched capacity, a win for E3DTI could just mean it was the bigger model. It is a reimplementation inside our pipeline rather than the official DrugBAN
+a gap of 0.14%, pinned by a test that fails above 2%. On parameters that take a gradient the baseline is
+larger by 2.2%, since E3DTI's EGNN discards its updated coordinates and each branch's final coordinate MLP
+(33,280 parameters) cannot move. Without matched capacity, a win for E3DTI could just mean it was bigger. It is a reimplementation inside our pipeline rather than the official DrugBAN
 repository, a deliberate trade. The six protocol items that must match for a comparison to mean anything
 (split membership, seeds, early-stopping rule, threshold, metric implementation, duplicate handling) are
 identical by construction, at the cost of comparability with <em>published</em> numbers, which we
@@ -163,6 +162,20 @@ validation selects both the checkpoint and the decision threshold, our "seed spr
 carve-out to a fixed seed (overlap
 100%, guarded by <code>tests/test_split_stability.py</code>), and every cluster-split run produced before that
 commit was discarded and re-run. The error bars in Figure 2 exist because of this fix.</p>
+</div>
+
+<div class="callout">
+<p class="tight"><strong>That carve-out has a second and larger problem, which these runs do not fix.</strong>
+Splitting <em>rows</em> leaves 99.7% of BioSNAP-cluster validation rows on a protein that is also in training,
+and 94.8% on a drug that is; for test rows both are 0.0%. The checkpoint and the threshold are therefore
+selected in-domain to support an out-of-domain claim, which is the objection we raise against the random
+splits. Whether that matters needs no GPU: sweeping the regularisation of the fingerprint-plus-composition
+baseline, the in-domain validation set orders the seven candidates <em>anti</em>-correlated with the test set
+(Spearman &minus;0.71) and picks the worst, 0.538 where 0.596 was available. A protein-disjoint carve-out of
+the same pool ranks them +0.39, picks the best, and so is worth +0.054 test AUROC: more than our headline
+effect. <code>--protein-disjoint-val</code> implements it and a notebook runs the deep arms under it. Both arms
+here were selected the same way, so the comparison between them stands, but neither was selected for the
+quantity it is reported against.</p>
 </div>
 
 <p>A second data property exposed a model limitation. E(3) includes reflection, which preserves every
@@ -266,36 +279,37 @@ measured 12.8 ms per training-pair-epoch. The talk's 277 was a pre-run estimate 
 <strong>Not comparable with published DrugBAN.</strong> Our baseline is a reimplementation, by design.
 <strong>The arms were not matched on normalisation.</strong> The baseline's protein CNN normalised over padding
 (Section 6); E3DTI uses LayerNorm per node and never did. Capacity was matched, this was not, and the handicap
-sat on the losing side of condition (i), so +0.046 is an upper bound. Re-running the baseline with
-<code>--masked-protein-norm</code> is the most valuable run left.</p>
+sat on the losing side of condition (i), so +0.046 is an upper bound.</p>
+
+<p>Three runs are left, each about an hour on one T4 and each with a notebook:
+<code>--protein-disjoint-val</code>, <code>--masked-protein-norm</code>, <code>--scramble-protein-graph</code>.
+The first matters most, the sweep above putting the selection defect above our headline in size with its
+direction between the arms undetermined.</p>
 
 <h3>Reconciling this document with the talk</h3>
 
 <p><strong>The talk's results table is superseded, and on the control arm its sign is opposite.</strong> It
 reported one seed (baseline 0.6590, full 0.7085, shuffled <em>0.7267</em>, shuffled ahead by 0.018) from runs
 predating the validation-carve-out fix in §4; every cluster run made before it was discarded and re-run. §5
-replaces them: three seeds, full ahead by 0.0128. The verdict is unchanged, for the same reason either way: a
-difference this far inside the seed spread is not interpretable. No number from that slide should be quoted.</p>
+replaces them: three seeds, full ahead by 0.0128. The verdict is unchanged either way, a difference this far
+inside the seed spread not being interpretable, but no number from that slide should be quoted.</p>
 
 <p>The talk's sequence-identity audit ran under MMseqs2 outside this repository, so we
 rebuilt it here. <code>scripts/protein_identity_audit.py</code> aligns every test protein against every
 training and validation protein of its split (Needleman-Wunsch, identity as matches over alignment length,
 gaps charged) in five CPU-minutes inside <code>reproduce.sh</code>. It reproduces the slide:
 18.6% of BioSNAP-cluster test proteins sit at or above 50% identity to something the model was
-fitted on, against the slide's 17% from a stricter local metric. That slide's population was already
-exact, its counts (1,439 / 356 / 1,816 / 468 / 773 / 207) being the unique test proteins per split. Two things
-fall out. No BioSNAP-cluster or BindingDB-cluster test protein reaches 90% identity to
-anything trained or tuned on, median 0.32 and 0.38, so the headline rests on targets held apart by similarity
-and not merely by string equality. And <code>human/cold</code> fails badly: 29.0% of its test proteins are
-byte-identical to one in its own train or validation frames, 44.9% at or above 50% identity, the §2 leak
-measured on entities rather than rows.</p>
+fitted on, against the slide's 17% from a stricter local metric, and its six protein counts were already
+exact. Something stronger falls out: no BioSNAP-cluster or BindingDB-cluster test protein reaches 90% identity
+to anything trained or tuned on, median 0.32 and 0.38, so the headline rests on targets held apart by
+similarity and not merely by string equality. On <code>human/cold</code> it puts the §2 leak at 29.0% of test
+proteins byte-identical to one in its own train or validation frames.</p>
 
-<p>The talk's six-benchmark bar chart we withdraw rather than reprint. Its DrugBAN in-domain
-bars coincide with DrugBAN's <em>published</em> values (BindingDB 0.960 against 0.960±0.001; Human 0.983
-against a published "≫0.98") while its cluster bars match neither those nor any run we hold (0.563 and 0.539,
-against published 0.654±0.023 and 0.575±0.025). No committed artifact reproduces either set, so the chart
-cannot be sourced, and a chart that mixes measured with quoted values is the comparison
-<code>docs/experiment_protocol.md</code> exists to forbid. Nothing in this document rests on it.</p>
+<p>The talk's six-benchmark bar chart we withdraw rather than reprint. Its in-domain bars coincide with
+DrugBAN's <em>published</em> values while its cluster bars match neither those nor any run we hold (0.563 and
+0.539, against published 0.654±0.023 and 0.575±0.025), so no committed artifact reproduces either set and the
+chart cannot be sourced. Mixing measured with quoted values in one chart is what
+<code>docs/experiment_protocol.md</code> exists to forbid. Nothing here rests on it.</p>
 
 <h2>6. Systems, toolchains, and reproducing this document</h2>
 
@@ -312,18 +326,15 @@ query against that store rather than a number typed into prose.</p>
 training and writes into every <code>results.json</code>, and <code>--clean-splits</code> refuses to proceed if
 leakage survives cleaning.</p>
 
-<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 85
+<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 96
 unit tests, written as correctness gates rather than coverage: E(3)-invariance and batch-independence are
 asserted numerically, and the parameter-matching test fails if the architectures drift more than 2% apart.
 <code>test_split_stability.py</code> exists because of the validation-carve-out bug in Section 4.
 <strong>The practice that caught it was writing an audit of someone else's data and pointing it at our
-own.</strong> A padding-mask bug in the attention layer, found the same way, had let a prediction depend on the
-largest graph in its batch. A later audit found that class of bug again, and <em>why the test missed
-it</em> is the lesson: the baseline's protein CNN normalised over its padded tensor, so in training a protein's
-features moved with whatever was batched beside it: 500 columns of pure padding shift a 20-residue protein's
-embedding norm from 28.1 to 72.9. The test ran in <code>eval()</code>, where BatchNorm reads frozen statistics
-and the defect cannot appear. Fixed behind <code>--masked-protein-norm</code>, off by default so the committed
-runs stay reproducible.</p>
+own.</strong> A padding-mask bug in the attention layer, found that way, had let a prediction depend on the
+largest graph in its batch; a later audit found the same class of bug in the baseline's protein CNN, which
+normalised over its padded tensor. <em>Why the test missed it</em> is the lesson: it ran in
+<code>eval()</code>, where BatchNorm reads frozen statistics and the defect cannot appear.</p>
 
 <p><strong>Experiment tracking and crash tolerance.</strong> Each run writes <code>history.csv</code> every
 epoch and a <code>results.json</code> whose presence marks it complete, so the matrix runner can be re-issued
@@ -332,20 +343,18 @@ real <code>SIGKILL</code> by <code>scripts/verify_resume.py</code> rather than a
 
 <p><strong>Uncertainty.</strong> Every claim is paired by seed and carries a sample standard deviation, which
 is what let us separate a +0.046 effect we trust from a +0.013 one we do not.
-<strong>No LLM component:</strong> we claim none. We considered an extraction pipeline, but it would not have
-passed the deletion test for this question, and an unchecked LLM would have added surface without evidence.</p>
+<strong>No LLM component:</strong> we claim none. An extraction pipeline would not have passed the deletion
+test for this question, and an unchecked LLM would have added surface without evidence.</p>
 
 <p><strong>Reproducing this document.</strong> <code>uv sync --frozen</code>, then
-<code>bash reproduce.sh</code>: builds the store from the pinned revision, runs the 85 tests, recomputes the
-trivial baselines and the identity audit, and regenerates <code>report/numbers.json</code> and both figures.
-Twenty CPU-minutes, no GPU, no API key, byte-identical on a second run.</p>
-
-<p>The three deep arms are 135 T4-minutes, so that path reads their committed artifacts. An artifact shows a
-number was once produced, not that the code still produces it, so step 5 trains a scaled-down run
-<em>twice</em> on CPU and compares every metric bit for bit, and
-<code>reproduce.sh --with-training</code> retrains all nine and tabulates each against its committed figure.
-The tolerance there is 0.01 AUROC, not exactness: both encoders aggregate with <code>index_add_</code> over
-duplicate indices, an order CUDA does not fix. On CPU it is fixed and runs are exact.</p>
+<code>bash reproduce.sh</code>: builds the store from the pinned revision, runs the 96 tests, recomputes the
+trivial baselines and every audit, and regenerates <code>report/numbers.json</code> and both figures. Twenty
+CPU-minutes, no GPU, no API key, byte-identical on a second run. The three deep arms are 135 T4-minutes, so
+that path reads their committed artifacts; because an artifact shows a number was once produced and not that
+the code still produces it, step 5 trains a scaled-down run <em>twice</em> on CPU and compares every metric bit
+for bit, and <code>--with-training</code> retrains all nine against their committed figures. Its tolerance is
+0.01 AUROC rather than exactness: both encoders aggregate with <code>index_add_</code> over duplicate indices,
+an order CUDA does not fix. On CPU it is fixed and runs are exact.</p>
 
 <p class="contrib"><strong>Contributions.</strong>
 <strong>Xingqiao Lin</strong> led the protein branch and built the shared dataset (the AlphaFold 3 predictions
