@@ -73,7 +73,11 @@ own prose.
 
 ## Open items
 
-**One experiment, worth about 50 GPU-minutes.** Re-run the 2D baseline with
+Three runs are left. Each is one click on a free T4, each has its own notebook,
+and they are independent, so any one of them is worth doing alone. They are
+listed in the order I would run them.
+
+**Second, worth about 50 GPU-minutes.** Re-run the 2D baseline with
 `--masked-protein-norm`. `notebooks/colab_masked_norm.ipynb` does it: set the
 Colab runtime to T4 and Run all. It runs both arms, three seeds each, in one
 session on one GPU, because comparing a fixed run against the committed CUDA
@@ -91,7 +95,7 @@ and the handicap fell on the arm that lost condition (i). The document reports
 If nobody runs it the document is still correct, because it states the
 limitation and the bound.
 
-**The largest open item, worth about an hour.**
+**First, and the largest, worth about an hour.**
 `notebooks/colab_cold_validation.ipynb`, one click.
 
 The cluster splits ship no validation file, so one is carved out of
@@ -119,7 +123,7 @@ three seeds, about 80 minutes. Honest caveat for whatever we write: the flag
 changes the selection set *and* about 1% of the training rows, so it compares
 two carve-outs rather than isolating selection.
 
-**A second experiment, worth about an hour.** `notebooks/colab_scrambled_graph.ipynb`, same single click. It runs
+**Third, worth about an hour.** `notebooks/colab_scrambled_graph.ipynb`, same single click. It runs
 `--ablation shuffled_coords --scramble-protein-graph`, three seeds.
 
 Why it matters: the deciding arm of the whole report is the shuffled one, and

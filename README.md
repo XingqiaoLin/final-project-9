@@ -105,14 +105,15 @@ python scripts/retrain_and_compare.py --arms full      # one arm at a time
 `notebooks/colab_retrain_all.ipynb` does the same on a free T4 and writes to
 Drive so a dropped session does not cost the retrain.
 
-Two arms are not in the committed nine, and each has a notebook that runs it in
-about an hour on a free T4 and prints what the outcome means for the document:
+Three arms are not in the committed nine. Each has a notebook that runs it in
+about an hour on a free T4 and prints what the outcome means for the document,
+and they are independent, so any one is worth doing alone:
 
 | Notebook | Question it settles |
 |---|---|
-| `notebooks/colab_masked_norm.ipynb` | Is the +0.046 over the 2D baseline a measurement or, as the document currently says, an upper bound? |
-| `notebooks/colab_cold_validation.ipynb` | `--protein-disjoint-val`. 99.7% of validation rows sit on a training protein against 0.0% of test rows, so every selection decision was made in-domain. Largest of the three: see below. |
-| `notebooks/colab_scrambled_graph.ipynb` | `--ablation shuffled_coords --scramble-protein-graph`. The in-model shuffle leaves the protein contact map intact, so the document's negative half is worded narrowly; this decides how widely it can be stated. |
+| 1. `notebooks/colab_cold_validation.ipynb` | `--protein-disjoint-val`. 99.7% of validation rows sit on a training protein against 0.0% of test rows, so every selection decision was made in-domain. Swept on CPU, the selection set alone is worth +0.054 test AUROC, more than the headline; this measures what it does to the deep arms. |
+| 2. `notebooks/colab_masked_norm.ipynb` | Is the +0.046 over the 2D baseline a measurement or, as the document says, an upper bound? |
+| 3. `notebooks/colab_scrambled_graph.ipynb` | `--ablation shuffled_coords --scramble-protein-graph`. The in-model shuffle leaves the protein contact map intact, so the document's negative half is worded narrowly; this decides how widely it can be stated. |
 
 Any run trained from the current code also writes `predictions.csv`, per pair,
 which the nine committed runs do not have. With it:
