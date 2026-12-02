@@ -40,6 +40,7 @@ uv run python scripts/protein_identity_audit.py
 uv run python scripts/control_strength_audit.py
 uv run python scripts/selection_set_audit.py
 uv run python scripts/conformer_stability_audit.py
+uv run python scripts/bootstrap_ci.py --runs results/runs-coldval
 uv run python scripts/make_report_numbers.py
 # Again, now that numbers.json exists: this module compares the document with
 # it, and step 3 can only skip it when a clean-room run has deleted the file.
@@ -63,6 +64,7 @@ Done.
   results/control_strength.json  how much the geometry controls remove
   results/selection_set.json     what selecting on in-domain validation costs
   results/conformer_stability.json  how stable the drug geometry is
+  results/bootstrap_ci.json      protein-clustered intervals for the cold-validation arms
   data/clean/dti.duckdb          queryable store (also Parquet beside it)
 MSG
 

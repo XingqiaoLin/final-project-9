@@ -95,9 +95,18 @@ class ProteinNormPaddingTests(unittest.TestCase):
     def test_masking_changes_nothing_in_eval_mode(self):
         """Why the original test could not have caught this.
 
-        With frozen running statistics the two paths agree exactly, so every
-        number reported from a restored checkpoint was computed padding-safely.
-        The defect is confined to training.
+        With frozen running statistics the two paths agree, so every number
+        reported from a restored checkpoint was computed padding-safely. The
+        defect is confined to training.
+
+        The tolerance is float32 noise rather than zero. It was zero, and that
+        was wrong: the two paths compute the same value by different sequences
+        of operations, so they agree to the last bit only where the hardware
+        happens to order those operations identically. A CUDA run of this suite
+        failed it on 2 of 2592 elements by 3.7e-09. The number this test is
+        distinguishing from is the 28.1-to-72.9 shift in the test above, so a
+        1e-5 tolerance cannot hide the defect while demanding bit-equality
+        across devices can hide a real failure behind an unrelated one.
         """
         torch.manual_seed(0)
         plain = DrugBANProteinEncoder(dim=32, masked_norm=False).eval()
@@ -105,7 +114,7 @@ class ProteinNormPaddingTests(unittest.TestCase):
         masked = DrugBANProteinEncoder(dim=32, masked_norm=True).eval()
         with torch.no_grad():
             torch.testing.assert_close(
-                plain(self.graph), masked(self.graph), atol=0, rtol=0
+                plain(self.graph), masked(self.graph), atol=1e-5, rtol=1e-4
             )
 
     def test_masking_does_not_change_the_parameter_count(self):

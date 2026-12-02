@@ -54,7 +54,7 @@ bash reproduce.sh --with-training  # the deep arms too (GPU, ~135 T4-minutes)
 | Step | What it does |
 |---|---|
 | data store | Downloads `Xingqiao-2002/DTI` **pinned to revision `498c529b`** and builds `data/clean/dti.duckdb` plus Parquet tables |
-| tests | 104 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm, the document's own numbers against `numbers.json`, how much geometry each control actually removes, effective versus nominal capacity, the clustered bootstrap against predictions whose answer is known, that the validation carve-out matches the test condition, that a regenerated conformer keeps its atom order |
+| tests | 109 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm, the document's own numbers against `numbers.json`, how much geometry each control actually removes, effective versus nominal capacity, the clustered bootstrap against predictions whose answer is known, that the validation carve-out matches the test condition, that a regenerated conformer keeps its atom order |
 | trivial baselines | Retrains all three from scratch here (prevalence, Morgan fingerprint, fingerprint + AA composition) |
 | sequence identity | Aligns every test protein against its split's train and validation proteins (`scripts/protein_identity_audit.py`) |
 | control strength | Measures how much geometry each control actually removes, and which parameters take no gradient (`scripts/control_strength_audit.py`) |
@@ -105,15 +105,15 @@ python scripts/retrain_and_compare.py --arms full      # one arm at a time
 `notebooks/colab_retrain_all.ipynb` does the same on a free T4 and writes to
 Drive so a dropped session does not cost the retrain.
 
-Three arms are not in the committed nine. Each has a notebook that runs it in
+Two arms are not in the committed nine. Each has a notebook that runs it in
 about an hour on a free T4 and prints what the outcome means for the document,
 and they are independent, so any one is worth doing alone:
 
 | Notebook | Question it settles |
 |---|---|
-| 1. `notebooks/colab_cold_validation.ipynb` | `--protein-disjoint-val`. 99.7% of validation rows sit on a training protein against 0.0% of test rows, so every selection decision was made in-domain. Swept on CPU, the selection set alone is worth +0.054 test AUROC, more than the headline; this measures what it does to the deep arms. |
-| 2. `notebooks/colab_masked_norm.ipynb` | Is the +0.046 over the 2D baseline a measurement or, as the document says, an upper bound? |
-| 3. `notebooks/colab_scrambled_graph.ipynb` | `--ablation shuffled_coords --scramble-protein-graph`. The in-model shuffle leaves the protein contact map intact, so the document's negative half is worded narrowly; this decides how widely it can be stated. |
+| 1. `notebooks/colab_masked_norm.ipynb` | Is the +0.046 over the 2D baseline a measurement or, as the document says, an upper bound? |
+| 2. `notebooks/colab_scrambled_graph.ipynb` | `--ablation shuffled_coords --scramble-protein-graph`. The in-model shuffle leaves the protein contact map intact, so the document's negative half is worded narrowly; this decides how widely it can be stated. |
+| ~~`notebooks/colab_cold_validation.ipynb`~~ | **Done.** Both arms re-run on a protein-disjoint validation set: condition (i) is +0.0505 against the committed +0.0460, so the selection defect is real but does not change this comparison. Artifacts in `results/runs-coldval/`. |
 
 Any run trained from the current code also writes `predictions.csv`, per pair,
 which the nine committed runs do not have. With it:

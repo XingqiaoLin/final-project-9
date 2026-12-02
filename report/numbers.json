@@ -573,6 +573,47 @@
     "regenerated_as_share_of_shuffled": 0.13745935152352767,
     "pairs_moving_more_than_one_rbf_spacing": 0.26455406911928653
   },
+  "cold_validation": {
+    "seeds": [
+      1,
+      2,
+      3
+    ],
+    "arms": {
+      "drugban_matched": {
+        "test_auroc_mean": 0.6628790865131924,
+        "best_epochs": [
+          9,
+          8,
+          8
+        ]
+      },
+      "full": {
+        "test_auroc_mean": 0.7134234074424471,
+        "best_epochs": [
+          7,
+          9,
+          8
+        ]
+      }
+    },
+    "gap_per_seed": {
+      "1": 0.04336171554714596,
+      "2": 0.04935351624093365,
+      "3": 0.05891773099968467
+    },
+    "gap_mean": 0.05054432092925476,
+    "interval": {
+      "seeds": 3,
+      "left_mean": 0.7134234074424471,
+      "right_mean": 0.6628790865131924,
+      "point": 0.05054432092925476,
+      "low": 0.0037987073291201297,
+      "high": 0.09803289289532867,
+      "share_above_zero": 0.983,
+      "excludes_zero": true
+    }
+  },
   "trivial_baseline_pairs": {
     "train": 8787,
     "val": 977,

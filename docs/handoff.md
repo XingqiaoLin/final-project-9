@@ -14,7 +14,7 @@ that discussion, kept so it does not live only on GitHub.
 | Regeneration | `uv sync --frozen && bash reproduce.sh`, about 20 CPU-minutes, no GPU and no API key |
 | Full regeneration | `bash reproduce.sh --with-training` also retrains the three deep arms and compares them with the committed figures (GPU, ~135 T4-minutes) |
 | Verification | unzipped into an empty directory with the venv and every generated file deleted; `numbers.json`, `trivial_baseline.json`, `protein_identity.json` and both figures come back byte-identical |
-| Tests | 104, all passing |
+| Tests | 109, all passing |
 | Zip | 147 MB against a 500 MB limit, no secrets, `data/raw` and `data/clean` included |
 | Canvas | team agreement, proposal and status check confirmed submitted |
 
@@ -95,8 +95,29 @@ and the handicap fell on the arm that lost condition (i). The document reports
 If nobody runs it the document is still correct, because it states the
 limitation and the bound.
 
-**First, and the largest, worth about an hour.**
-`notebooks/colab_cold_validation.ipynb`, one click.
+**DONE, and the answer is reassuring.** `notebooks/colab_cold_validation.ipynb`
+has been run: both arms, three seeds, on a T4, artifacts committed under
+`results/runs-coldval/`.
+
+**Condition (i) under a protein-disjoint validation set is +0.0505, against
++0.0460 committed.** Per seed +0.0434, +0.0494, +0.0589, same sign throughout.
+Both arms lose about 0.01 absolute (E3DTI 0.7134, baseline 0.6629), and the
+selected epoch does move, E3DTI taking 7/9/8 where the committed runs took
+9/9/10, so the mechanism is real. It does not change the comparison.
+
+It also gave the report its first real confidence interval, because these runs
+carry per-pair predictions and the committed nine do not. Resampling proteins,
+the gap between the arm means is **+0.0505, 95% CI [+0.0038, +0.0980]**, above
+zero in 98.3% of resamples. Narrowly above zero, and the per-seed intervals all
+include zero, which the document says in those words.
+
+Two things the Colab run exposed and that are fixed: the notebooks did not
+install `edlib`, so five tests failed to import there, and
+`test_masking_changes_nothing_in_eval_mode` demanded bit-equality between two
+paths that compute the same value differently, which CUDA broke by 3.7e-09. The
+tolerance is now float32 noise instead of zero.
+
+### Background on why this run mattered
 
 The cluster splits ship no validation file, so one is carved out of
 `source_train.csv` by splitting rows. That leaves **99.7% of biosnap/cluster

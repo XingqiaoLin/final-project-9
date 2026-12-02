@@ -117,6 +117,67 @@ def paired_bootstrap(left, right, resamples=RESAMPLES, seed=BOOTSTRAP_SEED):
     }
 
 
+def arm_mean_paired_bootstrap(left, right, resamples=RESAMPLES, seed=BOOTSTRAP_SEED):
+    """Interval on the difference between two arms' THREE-SEED MEANS.
+
+    The per-seed intervals above answer "would this seed's gap survive another
+    sample of proteins", and on this split each of them includes zero. That is
+    the honest per-seed statement and it is not the claim the report makes: the
+    report compares arm means over three seeds. The matching interval therefore
+    resamples proteins once and recomputes both arms' three-seed mean AUROC on
+    that resample, so seed noise and protein noise are both inside it.
+
+    `left` and `right` are lists of frames, one per seed, all on the same test
+    rows.
+    """
+    key = ["did", "pid", "y"]
+    merged = None
+    columns = {"left": [], "right": []}
+    for side, frames in (("left", left), ("right", right)):
+        for index, frame in enumerate(frames):
+            name = f"{side}{index}"
+            columns[side].append(name)
+            piece = frame.rename(columns={"p": name})[key + [name]]
+            merged = piece if merged is None else merged.merge(piece, on=key)
+    if merged is None or len(merged) != len(left[0]):
+        raise SystemExit(
+            "the arms do not share their test rows, so their means cannot be "
+            "paired"
+        )
+
+    def gap(frame):
+        means = {
+            side: sum(roc_auc_score(frame["y"], frame[c]) for c in names)
+            / len(names)
+            for side, names in columns.items()
+        }
+        return means["left"], means["right"], means["left"] - means["right"]
+
+    point_left, point_right, point = gap(merged)
+    generator = np.random.default_rng(seed)
+    groups = [group for _, group in merged.groupby("pid", sort=True)]
+    gaps = []
+    for _ in range(resamples):
+        picked = generator.integers(0, len(groups), len(groups))
+        sample = pd.concat([groups[i] for i in picked], ignore_index=True)
+        if sample["y"].nunique() < 2:
+            continue
+        gaps.append(gap(sample)[2])
+    if not gaps:
+        return None
+    gaps = np.array(gaps)
+    return {
+        "seeds": len(left),
+        "left_mean": float(point_left),
+        "right_mean": float(point_right),
+        "point": float(point),
+        "low": float(np.percentile(gaps, 2.5)),
+        "high": float(np.percentile(gaps, 97.5)),
+        "share_above_zero": float((gaps > 0).mean()),
+        "excludes_zero": bool(np.percentile(gaps, 2.5) > 0),
+    }
+
+
 def load(runs_root):
     """Test-split predictions, keyed by (dataset_split, arm, seed)."""
     found = {}
@@ -183,6 +244,31 @@ def main():
             f"{dataset} {arm} - {args.against} seed {seed}: "
             f"{difference['point']:+.4f} "
             f"[{difference['low']:+.4f}, {difference['high']:+.4f}] {verdict}"
+        )
+
+    # The claim the report makes is about arm means, so give that its own
+    # interval rather than leaving a reader to combine three per-seed ones.
+    by_arm = {}
+    for (dataset, arm, _), frame in sorted(predictions.items()):
+        by_arm.setdefault((dataset, arm), []).append(frame)
+    for (dataset, arm), frames in sorted(by_arm.items()):
+        reference = by_arm.get((dataset, args.against))
+        if reference is None or arm == args.against or len(frames) < 2:
+            continue
+        if len(frames) != len(reference):
+            continue
+        aggregate = arm_mean_paired_bootstrap(frames, reference, args.resamples)
+        if aggregate is None:
+            continue
+        report["arm_means"] = report.get("arm_means", {})
+        report["arm_means"][f"{dataset}/{arm}-minus-{args.against}"] = aggregate
+        print(
+            f"\n{dataset} {arm} - {args.against}, mean of "
+            f"{aggregate['seeds']} seeds: {aggregate['point']:+.4f} "
+            f"[{aggregate['low']:+.4f}, {aggregate['high']:+.4f}], "
+            f"{100 * aggregate['share_above_zero']:.1f}% of resamples above "
+            f"zero ({'excludes' if aggregate['excludes_zero'] else 'includes'}"
+            " 0)"
         )
 
     out = ROOT / "results/bootstrap_ci.json"

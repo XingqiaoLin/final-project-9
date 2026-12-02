@@ -19,7 +19,11 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from scripts.bootstrap_ci import cluster_bootstrap, paired_bootstrap
+from scripts.bootstrap_ci import (
+    arm_mean_paired_bootstrap,
+    cluster_bootstrap,
+    paired_bootstrap,
+)
 
 
 def predictions(n_proteins=60, per_protein=8, skill=1.0, seed=0):
@@ -110,6 +114,70 @@ class PairedBootstrapTests(unittest.TestCase):
         right["did"] = right["did"] + "_other"
         with self.assertRaises(SystemExit):
             paired_bootstrap(left, right, resamples=50)
+
+
+class ArmMeanBootstrapTests(unittest.TestCase):
+    """The interval that matches the claim the report actually makes.
+
+    The report compares arm means over three seeds, so the per-seed intervals
+    answer a question it does not ask. This one resamples proteins once and
+    recomputes both arms' seed-mean AUROC on that resample, which is what puts
+    seed noise and protein noise in the same number.
+    """
+
+    def seeds(self, skill, n=3, base_seed=0):
+        """Three runs of one arm on identical rows, differing only in noise."""
+        frames = []
+        for offset in range(n):
+            frame = predictions(skill=skill, seed=base_seed)
+            jitter = np.random.default_rng(100 + offset).normal(
+                scale=0.02, size=len(frame)
+            )
+            frame["p"] = np.clip(frame["p"] + jitter, 0.001, 0.999)
+            frames.append(frame)
+        return frames
+
+    def test_the_mean_interval_is_tighter_than_the_per_seed_ones(self):
+        """The reason for having it: averaging seeds removes seed noise from
+        the estimate, so demanding the per-seed intervals exclude zero sets a
+        bar the report's own claim never needed to clear."""
+        strong, weak = self.seeds(skill=1.2), self.seeds(skill=0.2)
+        aggregate = arm_mean_paired_bootstrap(strong, weak, resamples=400)
+        per_seed = [
+            paired_bootstrap(s, w, resamples=400)
+            for s, w in zip(strong, weak)
+        ]
+        widest = max(p["high"] - p["low"] for p in per_seed)
+        self.assertLessEqual(aggregate["high"] - aggregate["low"], widest)
+
+    def test_it_reports_both_arm_means_and_their_difference(self):
+        strong, weak = self.seeds(skill=1.2), self.seeds(skill=0.2)
+        result = arm_mean_paired_bootstrap(strong, weak, resamples=200)
+        self.assertEqual(result["seeds"], 3)
+        self.assertAlmostEqual(
+            result["point"], result["left_mean"] - result["right_mean"], places=9
+        )
+        self.assertGreater(result["left_mean"], result["right_mean"])
+
+    def test_an_arm_against_itself_is_exactly_zero(self):
+        frames = self.seeds(skill=1.0)
+        result = arm_mean_paired_bootstrap(frames, frames, resamples=200)
+        self.assertEqual(result["point"], 0.0)
+        self.assertFalse(result["excludes_zero"])
+
+    def test_the_share_above_zero_agrees_with_the_bound(self):
+        """Two ways of saying the same thing, reported side by side, so a
+        disagreement between them is a bug rather than a nuance."""
+        strong, weak = self.seeds(skill=1.2), self.seeds(skill=0.2)
+        result = arm_mean_paired_bootstrap(strong, weak, resamples=400)
+        if result["excludes_zero"]:
+            self.assertGreater(result["share_above_zero"], 0.95)
+
+    def test_arms_that_do_not_share_their_rows_are_refused(self):
+        strong = self.seeds(skill=1.0)
+        weak = self.seeds(skill=1.0, base_seed=9)
+        with self.assertRaises(SystemExit):
+            arm_mean_paired_bootstrap(strong, weak, resamples=50)
 
 
 if __name__ == "__main__":

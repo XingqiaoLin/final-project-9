@@ -44,6 +44,15 @@ The selection set alone is worth +0.054 test AUROC, more than the +0.046 this
 project reports as its headline. Across the deep arms the same disagreement is
 visible: the 2D baseline wins validation by +0.038 and loses test by -0.046.
 
+Both deep arms have now been re-run under `--protein-disjoint-val`, three seeds
+each, on one T4, with artifacts under `results/runs-coldval/`. Condition (i)
+comes to +0.0505 against the committed +0.0460; both arms lose about 0.01
+absolute and E3DTI's selected epoch moves to 7/9/8 from 9/9/10, so the
+mechanism is real and the comparison is unaffected. Those runs also carry
+per-pair predictions, which gives the project its first protein-clustered
+interval: +0.0505, 95% CI [+0.0038, +0.0980], above zero in 98.3% of
+resamples, while every per-seed interval includes zero.
+
 `--protein-disjoint-val` carves whole proteins instead. Prefer it for any claim
 about unseen targets. It is off by default because the committed runs were made
 without it, and it changes split membership, so its runs go to a

@@ -1,0 +1,86 @@
+{
+  "runs": "results/runs-coldval",
+  "resamples": 2000,
+  "arms": {
+    "biosnap_cluster_coldval/drugban_matched/seed_1": {
+      "point": 0.6866278382213813,
+      "low": 0.6287939533751347,
+      "high": 0.73951768345024,
+      "proteins": 468,
+      "pairs": 901,
+      "resamples": 2000
+    },
+    "biosnap_cluster_coldval/drugban_matched/seed_2": {
+      "point": 0.6372201198360138,
+      "low": 0.5873957967545622,
+      "high": 0.6852100720794142,
+      "proteins": 468,
+      "pairs": 901,
+      "resamples": 2000
+    },
+    "biosnap_cluster_coldval/drugban_matched/seed_3": {
+      "point": 0.6647893014821822,
+      "low": 0.6045896709830084,
+      "high": 0.7242267457045726,
+      "proteins": 468,
+      "pairs": 901,
+      "resamples": 2000
+    },
+    "biosnap_cluster_coldval/full/seed_1": {
+      "point": 0.7299895537685273,
+      "low": 0.6759339246082848,
+      "high": 0.777662452552042,
+      "proteins": 468,
+      "pairs": 901,
+      "resamples": 2000
+    },
+    "biosnap_cluster_coldval/full/seed_2": {
+      "point": 0.6865736360769474,
+      "low": 0.6285525510825588,
+      "high": 0.7408116415744166,
+      "proteins": 468,
+      "pairs": 901,
+      "resamples": 2000
+    },
+    "biosnap_cluster_coldval/full/seed_3": {
+      "point": 0.7237070324818669,
+      "low": 0.6667834997852079,
+      "high": 0.7747759802576083,
+      "proteins": 468,
+      "pairs": 901,
+      "resamples": 2000
+    }
+  },
+  "paired": {
+    "biosnap_cluster_coldval/full-minus-drugban_matched/seed_1": {
+      "point": 0.04336171554714596,
+      "low": -0.01056311822976829,
+      "high": 0.09586939469879037,
+      "excludes_zero": false
+    },
+    "biosnap_cluster_coldval/full-minus-drugban_matched/seed_2": {
+      "point": 0.04935351624093365,
+      "low": -0.009825135150855795,
+      "high": 0.1068573145790765,
+      "excludes_zero": false
+    },
+    "biosnap_cluster_coldval/full-minus-drugban_matched/seed_3": {
+      "point": 0.05891773099968467,
+      "low": -0.006336846392082357,
+      "high": 0.12502852802628908,
+      "excludes_zero": false
+    }
+  },
+  "arm_means": {
+    "biosnap_cluster_coldval/full-minus-drugban_matched": {
+      "seeds": 3,
+      "left_mean": 0.7134234074424471,
+      "right_mean": 0.6628790865131924,
+      "point": 0.05054432092925476,
+      "low": 0.0037987073291201297,
+      "high": 0.09803289289532867,
+      "share_above_zero": 0.983,
+      "excludes_zero": true
+    }
+  }
+}

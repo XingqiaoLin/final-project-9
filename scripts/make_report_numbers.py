@@ -234,6 +234,56 @@ def conformer_stability_table():
     return report
 
 
+def cold_validation_table():
+    """The protein-disjoint-validation runs, and the interval on their gap.
+
+    These are not in results/runs/ and must not be: they saw a different
+    validation carve-out, so they are a different experiment and belong beside
+    the committed nine rather than inside them.
+    """
+    root = ROOT / "results/runs-coldval/biosnap_cluster_coldval"
+    if not root.exists():
+        raise SystemExit(f"{root} is missing; unpack the cold-validation runs")
+    arms = {}
+    for path in sorted(root.glob("*/seed_*/results.json")):
+        run = json.loads(path.read_text())
+        arm = path.parents[1].name
+        arms.setdefault(arm, {})[run["config"]["seed"]] = run
+    if set(arms) != {"full", "drugban_matched"}:
+        raise SystemExit(f"expected two arms under {root}, found {sorted(arms)}")
+
+    seeds = sorted(set(arms["full"]) & set(arms["drugban_matched"]))
+    per_seed = {
+        seed: arms["full"][seed]["test"]["auroc"]
+        - arms["drugban_matched"][seed]["test"]["auroc"]
+        for seed in seeds
+    }
+    interval = json.loads((ROOT / "results/bootstrap_ci.json").read_text())
+    key = "biosnap_cluster_coldval/full-minus-drugban_matched"
+    aggregate = interval.get("arm_means", {}).get(key)
+    if aggregate is None:
+        raise SystemExit(
+            "results/bootstrap_ci.json has no arm-mean interval for the "
+            "cold-validation arms; run scripts/bootstrap_ci.py --runs "
+            "results/runs-coldval"
+        )
+    return {
+        "seeds": seeds,
+        "arms": {
+            arm: {
+                "test_auroc_mean": sum(
+                    runs[s]["test"]["auroc"] for s in seeds
+                ) / len(seeds),
+                "best_epochs": [runs[s]["best_epoch"] for s in seeds],
+            }
+            for arm, runs in arms.items()
+        },
+        "gap_per_seed": per_seed,
+        "gap_mean": sum(per_seed.values()) / len(per_seed),
+        "interval": aggregate,
+    }
+
+
 def full_matrix_cost(con, runs):
     """What the 72-run matrix would have cost, derived rather than asserted.
 
@@ -427,6 +477,7 @@ def main():
         "control_strength": control_strength_table(),
         "selection_set": selection_set_table(),
         "conformer_stability": conformer_stability_table(),
+        "cold_validation": cold_validation_table(),
         "trivial_baseline_pairs": trivial_raw["n_pairs"],
         "overlap": overlap.to_dict("records"),
         "integrity": integrity.to_dict("records"),
