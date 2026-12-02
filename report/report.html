@@ -22,7 +22,7 @@
   .num { font-variant-numeric: tabular-nums; }
   strong { font-weight: 700; }
   figure { margin: 5pt 0 6pt; page-break-inside: avoid; }
-  figure img { width: 100%; display: block; }
+  figure img { width: 86%; display: block; margin: 0 auto; }
   figcaption { font-size: 7.9pt; color: #3d4752; margin-top: 3pt; line-height: 1.33;
                font-family: "Helvetica Neue", Arial, sans-serif; }
   .caplabel { font-weight: 700; color: #14181d; }
@@ -71,13 +71,21 @@ Across all six splits the store holds <strong>113,816 pair-rows, 21,833 compound
 structures</strong>; median mean-pLDDT is 84.6, so the structures are mostly confident — but they are
 <em>predictions</em>, which is the hypothesis under test, not an assumption.</p>
 
+<p><strong>Measured, computed, and filled.</strong> One column is measured: the interaction label, 113,816
+rows, no nulls, two distinct values, exactly as the benchmarks ship it. Nothing else is. Every protein
+coordinate and pLDDT is an AF3 <em>prediction</em>; every drug coordinate an RDKit ETKDGv3+MMFF94
+<em>computation</em>. <strong>No value anywhere is filled in.</strong> Where a structure was missing we dropped
+the row rather than substituting a default, which is the whole of the 55; pLDDT is present for all 4,517
+structures (33.5–98.7) and is a model feature, not a filter, so the model can learn to discount what AF3 was
+unsure of. The one place a value could have been guessed we kept apart instead: 12 residues of 2,609,212 are
+non-standard (8 selenocysteine, 4 unknown) and go to a dedicated slot, not the nearest amino acid.</p>
+
 <p><strong>Validation, and what it found.</strong> We audited the shipped files before training rather than
 trusting them. First, exact <code>(SMILES, Protein)</code> duplication and cross-frame leakage:
-<code>human/cold</code> ships <strong>394 duplicated training rows</strong> (11.5% of that training set), 5
-duplicated validation rows, 7 duplicated test rows, and <strong>12 pairs in both validation and test</strong> —
-3.9% of a 311-row test set, feeding model selection straight into the reported metric.
-<code>biosnap/random</code> carries 3 duplicate training rows and 3 train∩test pairs (0.05%, below the
-resolution of our comparison); the cluster splits are clean. <code>--clean-splits</code> exposes this but is
+<code>human/cold</code> ships <strong>394 duplicated training rows</strong> (11.5% of that training set) and
+<strong>12 pairs in both validation and test</strong> — 3.9% of a 311-row test set, feeding model selection
+straight into the reported metric. <code>biosnap/random</code> carries 3 duplicate training rows and 3
+train∩test pairs (0.05%); the cluster splits are clean. <code>--clean-splits</code> exposes this but is
 <em>off by default</em>, since the shipped rows are what keeps results comparable with published numbers, and
 cleaned runs go to a separate directory so the two cannot be confused.</p>
 
@@ -110,9 +118,9 @@ drug's 1024-bit Morgan fingerprint alone; and the same plus amino-acid compositi
 bond graph plus a 1-D CNN over sequence — <strong>widened to 1,649,040 parameters against E3DTI's 1,646,686,
 a gap of 0.14%</strong>, pinned by a test that fails above 2%. Without matched capacity, a win for E3DTI could
 just mean it was the bigger model. It is a reimplementation inside our pipeline rather than the official DrugBAN
-repository — a deliberate trade: the six protocol items that must match for a comparison to mean anything (split
-membership, seeds, early-stopping rule, validation-selected threshold, metric implementation, duplicate
-handling) are identical by construction, at the cost of comparability with <em>published</em> numbers, which we
+repository — a deliberate trade: the six protocol items that must match for a comparison to mean anything — split
+membership, seeds, early-stopping rule, threshold, metric implementation, duplicate handling — are identical
+by construction, at the cost of comparability with <em>published</em> numbers, which we
 therefore never place in the same table.</p>
 
 <p><strong>The control that decides the question.</strong> Beating a 2D model does not show that
@@ -158,12 +166,11 @@ commit was discarded and re-run. The error bars in Figure 2 exist because of thi
 
 <p>A second data property exposed a model limitation. E(3) includes reflection, which preserves every
 interatomic distance, so a distance-only drug encoder <em>cannot distinguish a molecule from its mirror
-image</em> — <code>tests/test_chirality.py</code> asserts the embeddings are identical to the last bit, not
-merely close. Querying the store, <strong>47.7% of BioSNAP-random compounds have a defined stereocentre</strong>
-(45.9% on cluster), and enantiomers routinely differ in activity, so for nearly half the compounds the drug
-branch is blind to information that matters. The fix reads the tetrahedral tag from the molecular graph rather
-than the coordinates — geometry cannot carry it, since reflection is what destroys it — behind
-<code>--drug-chirality</code>, off by default so earlier runs stay bit-for-bit reproducible.</p>
+image</em>. Querying the store, <strong>47.7% of BioSNAP-random compounds have a defined stereocentre</strong>
+(45.9% on cluster), and enantiomers routinely differ in activity, so for nearly half the compounds the branch is
+blind to information that matters; §5 names a pair it is guaranteed to get wrong. The fix reads the tetrahedral
+tag from the molecular graph, which geometry cannot carry since reflection is what destroys it, behind
+<code>--drug-chirality</code> — off by default so earlier runs stay bit-for-bit reproducible.</p>
 
 <h2>5. Results</h2>
 
@@ -225,10 +232,16 @@ the random split, where 97.4% of test pairs are recognition, this would have bee
 <h3>Failure cases</h3>
 
 <p><strong>The hypothesis itself is the first failure:</strong> we prespecified two conditions, one failed, and
-we report it rather than dropping the control. <strong>Second, chirality:</strong> for the 45.9% of
-BioSNAP-cluster compounds with a defined stereocentre, the drug encoder provably returns identical embeddings for
-a molecule and its mirror image, so any enantiomer pair with opposite activity is a guaranteed error — a failure
-located in the architecture, not merely suspected. <strong>Third,</strong> the baseline's −0.207
+we report it rather than dropping the control. <strong>Second, a named case the architecture cannot get right.</strong>
+BindingDB contains both enantiomers of 2-phenylcyclopropan-1-amine
+(<code>N[C@H]1C[C@@H]1c1ccccc1</code> and <code>N[C@@H]1C[C@H]1c1ccccc1</code>) against the same protein, one
+labelled active and one inactive. Reflecting either conformer moves atoms by up to 6.44 Å and leaves the
+interatomic distance matrix <em>exactly</em> unchanged, so the drug encoder returns a bit-identical embedding —
+maximum difference 0.000000, every non-stereo feature held equal. The model must score the two alike and is
+guaranteed to get one wrong, whatever it has learned. <code>--drug-chirality</code> separates them (difference
+1.33), which is the evidence the diagnosis is right. Searching all six splits for mirror images on a shared
+protein with disagreeing labels finds five such pairs, and 45.9% of BioSNAP-cluster compounds carry a defined
+stereocentre, so the exposure is general. <strong>Third,</strong> the baseline's −0.207
 validation-to-test collapse (Figure 1b) is the failure mode the field is exposed to: reported in-domain, these
 models look excellent.</p>
 
@@ -261,9 +274,8 @@ proteins per split.</p>
 with DrugBAN's <em>published</em> values (BindingDB 0.960 vs published 0.960±0.001; Human 0.983 vs a published
 "≫0.98"), while its cluster bars do not (0.563 and 0.539, vs published 0.654±0.023 and 0.575±0.025). We could
 not establish which bars are our runs and which are quoted, and a chart mixing the two is exactly the
-comparison <code>docs/experiment_protocol.md</code> forbids. That unresolved provenance — not merely a
-different budget — is why its BioSNAP-cluster numbers must not be read alongside the capacity-matched table,
-where every arm went through one loader and one trainer. Resolving it is the first thing we would do next.</p>
+comparison <code>docs/experiment_protocol.md</code> forbids. That unresolved provenance is why its
+BioSNAP-cluster numbers must not be read alongside the capacity-matched table.</p>
 
 <h2>6. Systems and toolchains</h2>
 
@@ -282,7 +294,7 @@ duplication table and the 47.7% stereocentre figure regenerate on each run.</p>
 training and writes into every <code>results.json</code>, so each run records what its data looked like, and
 <code>--clean-splits</code> refuses to proceed if leakage survives cleaning.</p>
 
-<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 39
+<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 40
 unit tests, written as correctness gates rather than coverage: batch-independence and E(3)-invariance are
 asserted numerically, the 2D baseline's predictions are asserted <em>exactly</em> unchanged under rotation and
 reflection, and the parameter-matching test fails if the architectures drift more than 2% apart.
@@ -309,13 +321,12 @@ passed the deletion test for this question, and an unchecked LLM would have adde
 
 <h2>7. Reproducing this report</h2>
 
-<p><code>uv sync --frozen</code>, then <code>bash reproduce.sh</code>: builds the data store from the pinned
-revision, runs the 39 tests, recomputes the trivial baselines, and regenerates <code>report/numbers.json</code>
-and both figures — ten minutes on a laptop CPU, no GPU, no API key, and a second run writes a byte-identical
-<code>numbers.json</code>. Re-training the three deep arms is GPU work (~135 T4-minutes; commands in
-<code>docs/results.md</code>); all nine runs' artifacts are committed, and the generator re-verifies each run's
-best epoch and validation AUROC against its own history, refusing to write a number a run's epoch log
-contradicts. Every row of the results table, trivial baselines included, comes from that one file.</p>
+<p><code>uv sync --frozen</code>, then <code>bash reproduce.sh</code>: builds the store from the pinned
+revision, runs the 40 tests, recomputes the trivial baselines and regenerates
+<code>report/numbers.json</code> and both figures — ten minutes on a laptop CPU, no GPU, no API key, and a
+second run writes it byte-identically. Every row of the results table comes from that file. The three deep arms
+are GPU work (~135 T4-minutes, commands in <code>docs/results.md</code>); all nine runs' artifacts are
+committed, and the generator refuses to use a reported best epoch its own history contradicts.</p>
 
 <p class="contrib"><strong>Contributions.</strong>
 <strong>Xingqiao Lin</strong> led the protein branch and built the shared dataset — the AlphaFold 3 predictions
