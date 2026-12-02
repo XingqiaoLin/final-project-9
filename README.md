@@ -1,4 +1,4 @@
-# Team 9 — Does predicted 3D structure help drug–target prediction on unseen targets?
+# Team 9: Does predicted 3D structure help drug–target prediction on unseen targets?
 
 06-763, Fall 2026 · Xingqiao Lin · Yogesh Panchal · Jessie Zhang · Anthony Wang
 
@@ -10,7 +10,7 @@ verified, what is open, and what a reader of the talk should be told.
 
 ## Headline result
 
-BioSNAP **cluster** split — test rows use drugs *and* proteins never seen in
+BioSNAP **cluster** split. Test rows use drugs *and* proteins never seen in
 training (0.0% overlap, verified). Three seeds, 10 epochs, matched capacity
 and matched budget.
 
@@ -207,9 +207,9 @@ To check that resuming actually works rather than trusting that it does:
 python scripts/verify_resume.py
 ```
 
-It launches a short run, SIGKILLs it mid-flight once two epochs have landed —
+It launches a short run and SIGKILLs it mid-flight once two epochs have landed.
 SIGKILL rather than SIGTERM, because a session death gives no chance to clean
-up — then re-issues the identical command and asserts the history runs 1..N
+up. It then re-issues the identical command and asserts the history runs 1..N
 once each, with the pre-kill epochs unchanged and a `results.json` at the end.
 It refuses to pass if the kill happened to land after the run had already
 finished, which is the way this check fails silently.
@@ -220,7 +220,7 @@ finished, which is the way this check fails silently.
 
 ### Colab, which is what we use now
 
-`notebooks/colab_train.ipynb` — one click:
+`notebooks/colab_train.ipynb`, one click:
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/XingqiaoLin/final-project-9/blob/yogesh/drug-egnn/notebooks/colab_train.ipynb)
 
@@ -250,7 +250,7 @@ the matrix is complete. `--dry-run` prints the plan and what is already done.
 The matrix it runs is the reduced one, not the 72-run matrix in
 `docs/experiment_protocol.md`. At the 12.8 ms per training-pair-epoch the
 committed E3DTI runs actually measured, and each split's own training size,
-72 runs at 50 epochs is roughly **180 GPU-hours** — about six weeks of a
+72 runs at 50 epochs is roughly **180 GPU-hours**, about six weeks of a
 30-hour weekly quota. `report/numbers.json` carries the derivation under
 `full_matrix_cost`. An earlier pre-run estimate of ~4.6 min/epoch put this at
 277 and is what the slides say; it is 55% above anything we measured.
@@ -290,7 +290,7 @@ python scripts/run_experiment_matrix.py \
 E(3) includes **reflections**. The drug encoder builds its messages from
 interatomic distances, and a reflection preserves every distance, so the branch
 cannot distinguish a molecule from its mirror image. This is a property of the
-architecture, asserted in `tests/test_chirality.py` rather than assumed — the
+architecture, asserted in `tests/test_chirality.py` rather than assumed: the
 embeddings of a molecule and its reflection are not merely close, they are
 identical to the last bit.
 
@@ -313,7 +313,7 @@ python train_e3dti.py --dataset biosnap --split random --seed 1 --drug-chirality
 ```
 
 The fix adds the tetrahedral chirality tag as an eighth atom feature, read from
-the **molecular graph** rather than the coordinates — the geometry cannot carry
+the **molecular graph** rather than the coordinates. The geometry cannot carry
 it, since that is exactly what reflection destroys. Rotation and translation
 invariance are unaffected, which is also asserted.
 
@@ -369,14 +369,14 @@ model. The width is pinned by a test that fails if the gap exceeds 2%.
 
 The baseline is a molecular GCN over the covalent bond graph plus a 1-D CNN
 over the amino-acid sequence, feeding the same `BANLayer` / `MLPDecoder`. It
-never reads coordinates — a test asserts its predictions are *exactly*
+never reads coordinates: a test asserts its predictions are *exactly*
 unchanged under rotation and reflection, not merely close.
 
 This is a reimplementation inside this pipeline, not the official DrugBAN
 repository, and that is deliberate. The six protocol items in
 `docs/experiment_protocol.md` that must match before a comparison means
-anything — split membership, seeds, early-stopping rule, decision threshold,
-metric implementation, duplicate handling — are identical by construction when
+anything (split membership, seeds, early-stopping rule, decision threshold,
+metric implementation, duplicate handling) are identical by construction when
 both arms run through the same loader and trainer. What it gives up is
 comparability with the *published* numbers, which stays a separate exercise.
 Do not put reimplemented and published results in one table.
@@ -406,7 +406,7 @@ pre-cleaning audit alongside exactly what was removed.
 
 Cross-split overlaps are resolved on the earlier frame, so cleaning never costs
 the test set a row; only deduplication touches test. `docs/data_integrity_audit.md`
-has the counts and the reporting caveat — the comparison is underpowered at
+has the counts and the reporting caveat: the comparison is underpowered at
 n=304, so run the shipped and cleaned arms on the same seeds and report paired
 per-seed differences, not two means.
 
@@ -478,5 +478,5 @@ model selection; the classification threshold is selected on validation data.
 | --- | --- |
 | **Xingqiao** | Protein EGNN branch |
 | **Yogesh** | Drug EGNN branch |
-| **Jessie** | Both trivial baselines (CPU only); widened-DrugBAN code + parameter counting (instantiate the model on CPU to count — no training needed) |
+| **Jessie** | Both trivial baselines (CPU only); widened-DrugBAN code + parameter counting (instantiate the model on CPU to count, no training needed) |
 | **Anthony** | Leakage audit (MMseqs2, CPU); protein-clustered bootstrap + per-protein delta table once the CSVs land |
