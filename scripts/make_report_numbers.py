@@ -36,6 +36,49 @@ def style(ax):
     ax.set_axisbelow(True)
 
 
+# The shuffled_coords arm draws a fresh coordinate permutation on every forward
+# pass, so its evaluation is stochastic: the final re-scoring of the restored
+# best checkpoint is a different draw from the one recorded during training, and
+# the two validation AUROCs differ in the fourth decimal. The choice of epoch is
+# not affected -- the gap is ~6e-4 against a seed spread of ~4e-3 -- so the epoch
+# is checked exactly and the score within tolerance. The deterministic arms are
+# held to 0.
+STOCHASTIC_EVAL_ARMS = {"shuffled_coords"}
+VAL_AUROC_TOLERANCE = 2e-3
+
+
+def verify_run(arm, seed, result, history):
+    """Check a run's reported best epoch against its own history.
+
+    The report and reproduce.sh both promise this check, and it is the only
+    thing standing between a committed artifact and a table built from a number
+    that the run's own epoch log contradicts. Returns the observed gap so
+    numbers.json records it rather than merely asserting it was small.
+    """
+    where = f"{arm}/seed_{seed}"
+    argmax = int(np.argmax(history["val_auroc"].values)) + 1
+    if argmax != result["best_epoch"]:
+        raise SystemExit(
+            f"{where}: results.json reports best_epoch={result['best_epoch']} "
+            f"but history.csv peaks at epoch {argmax}"
+        )
+    if len(history) != result["config"]["epochs"] and result["best_epoch"] != len(history):
+        raise SystemExit(
+            f"{where}: history has {len(history)} epochs, config asked for "
+            f"{result['config']['epochs']}, and early stopping did not fire"
+        )
+    gap = float(result["validation"]["auroc"] - history["val_auroc"].max())
+    limit = VAL_AUROC_TOLERANCE if arm in STOCHASTIC_EVAL_ARMS else 0.0
+    if abs(gap) > limit:
+        raise SystemExit(
+            f"{where}: reported validation AUROC "
+            f"{result['validation']['auroc']:.6f} differs from its history's "
+            f"best {history['val_auroc'].max():.6f} by {gap:+.2e}, above the "
+            f"{limit:.0e} allowed for this arm"
+        )
+    return gap
+
+
 def load_runs():
     rows = []
     for arm, label in ARMS:
@@ -43,6 +86,7 @@ def load_runs():
             d = json.loads((RUNS / arm / f"seed_{seed}/results.json").read_text())
             h = pd.read_csv(RUNS / arm / f"seed_{seed}/history.csv")
             rows.append(dict(
+                val_auroc_vs_history=verify_run(arm, seed, d, h),
                 arm=arm, label=label, seed=seed,
                 best_epoch=d["best_epoch"], epochs=d["config"]["epochs"],
                 val_auroc=d["validation"]["auroc"], val_auprc=d["validation"]["auprc"],
@@ -54,6 +98,43 @@ def load_runs():
                 seconds=d["elapsed_seconds"], history=h,
                 audit=d["split_audit"]))
     return pd.DataFrame(rows)
+
+
+def trivial_table():
+    """The three trivial baselines, as table rows.
+
+    These used to live only in results/trivial_baseline.json while the three
+    deep arms came through numbers.json, which left the top three rows of the
+    results table as the only numbers in the document typed in by hand. That is
+    how the prevalence row came to claim an AUPRC of 0.526 -- the value from the
+    row below it -- when a constant score's AUPRC is the test positive rate,
+    0.503. Everything in the table now comes from one file.
+    """
+    path = ROOT / "results/trivial_baseline.json"
+    if not path.exists():
+        raise SystemExit(
+            f"{path} is missing; run scripts/trivial_baseline.py first "
+            "(reproduce.sh does this in step 4)"
+        )
+    t = json.loads(path.read_text())
+    rows = [dict(arm="prevalence", label="Prevalence (constant score)",
+                 val_auroc=None, test_auroc=t["prevalence"]["test_auroc"],
+                 test_auprc=t["prevalence"]["test_auprc"], test_auroc_sd=0.0)]
+    for arm, label in [("drug_only", "Morgan fingerprint only (LR)"),
+                       ("fp_plus_aac", "Fingerprint + AA composition (LR)")]:
+        rows.append(dict(arm=arm, label=label,
+                         val_auroc=t[arm]["val_auroc_mean"],
+                         test_auroc=t[arm]["test_auroc_mean"],
+                         test_auprc=t[arm]["test_auprc_mean"],
+                         test_auroc_sd=t[arm]["test_auroc_sd"]))
+    # A constant score cannot rank, so its AUPRC must equal the test positive
+    # rate exactly. If this ever drifts, the baseline is not what it claims.
+    if abs(t["prevalence"]["test_auprc"] - t["test_positive_rate"]) > 1e-12:
+        raise SystemExit(
+            "prevalence AUPRC {:.6f} is not the test positive rate {:.6f}"
+            .format(t["prevalence"]["test_auprc"], t["test_positive_rate"])
+        )
+    return rows, t
 
 
 def overlap_table(con):
@@ -193,6 +274,7 @@ def fig_arms(runs, path):
 def main():
     con = duckdb.connect(str(ROOT / "data/clean/dti.duckdb"), read_only=True)
     runs = load_runs()
+    trivial, trivial_raw = trivial_table()
     overlap, integrity, stereo = overlap_table(con), integrity_table(con), stereo_table(con)
 
     summary = (runs.groupby(["arm", "label"])
@@ -211,6 +293,8 @@ def main():
     out = {
         "runs": runs.drop(columns=["history"]).to_dict("records"),
         "summary": summary.to_dict("records"),
+        "trivial_baselines": trivial,
+        "trivial_baseline_pairs": trivial_raw["n_pairs"],
         "overlap": overlap.to_dict("records"),
         "integrity": integrity.to_dict("records"),
         "stereo": stereo.to_dict("records"),
@@ -234,11 +318,21 @@ def main():
     }
     (ROOT / "report/numbers.json").write_text(json.dumps(out, indent=2, default=float))
 
+    # The figures are committed, so a fresh clone already has this directory --
+    # but deleting the generated outputs and rebuilding them is exactly how you
+    # check that they regenerate, and without this that check dies on a
+    # FileNotFoundError from matplotlib after all the work is done.
+    (ROOT / "report/figures").mkdir(parents=True, exist_ok=True)
     fig_overlap_and_collapse(overlap, runs, ROOT / "report/figures/fig1_split_audit.png")
     fig_arms(runs, ROOT / "report/figures/fig2_results.png")
 
     pd.set_option("display.width", 200, "display.max_columns", 50)
+    print(pd.DataFrame(trivial).round(4).to_string(index=False))
+    print()
     print(summary.round(4).to_string(index=False))
+    print("best-epoch check vs history (reported val AUROC - history max):",
+          {f"{r.arm}/{r.seed}": round(r.val_auroc_vs_history, 6)
+           for r in runs.itertuples()})
     print()
     print(overlap.round(4).to_string(index=False))
     print()

@@ -243,6 +243,50 @@ class DrugBANDrugEncoder(nn.Module):
         return h
 
 
+class MaskedBatchNorm1d(nn.BatchNorm1d):
+    """BatchNorm1d over (batch, channels, length) that ignores padding.
+
+    `nn.BatchNorm1d` averages over every (batch, length) position, which on a
+    padded dense tensor means the padding is part of the population. The padded
+    extent is set by the longest sequence in the batch, so a short protein's
+    normalised features move when a long one is batched beside it -- measurably:
+    holding batch content fixed and adding 500 columns of pure padding moves a
+    20-residue protein's embedding norm from 28.1 to 72.9.
+
+    Subclassing rather than wrapping keeps `weight`, `bias`, `running_mean`,
+    `running_var` and `num_batches_tracked` under the same names, so the
+    parameter count is unchanged and a checkpoint written by either version
+    loads into the other.
+    """
+
+    def forward(self, x, mask=None):
+        if mask is None:
+            return super().forward(x)
+        m = mask[:, None, :].to(x.dtype)
+        n = m.sum().clamp(min=1.0)
+        if self.training:
+            mean = (x * m).sum(dim=(0, 2)) / n
+            centred = (x - mean.view(1, -1, 1)) * m
+            var = (centred**2).sum(dim=(0, 2)) / n
+            with torch.no_grad():
+                if self.track_running_stats:
+                    self.num_batches_tracked += 1
+                    # Unbiased variance for the running estimate, matching
+                    # nn.BatchNorm1d, which also stores biased stats for the
+                    # current batch and unbiased ones for inference.
+                    unbiased = var * n / (n - 1).clamp(min=1.0)
+                    self.running_mean.mul_(1 - self.momentum).add_(
+                        self.momentum * mean
+                    )
+                    self.running_var.mul_(1 - self.momentum).add_(
+                        self.momentum * unbiased
+                    )
+        else:
+            mean, var = self.running_mean, self.running_var
+        x = (x - mean.view(1, -1, 1)) / torch.sqrt(var.view(1, -1, 1) + self.eps)
+        return x * self.weight.view(1, -1, 1) + self.bias.view(1, -1, 1)
+
+
 class DrugBANProteinEncoder(nn.Module):
     """DrugBAN's protein branch: a 1-D CNN over the amino-acid sequence.
 
@@ -255,10 +299,22 @@ class DrugBANProteinEncoder(nn.Module):
     would smear real residues into padding and back, and a prediction would
     depend on the longest protein in the batch -- the same defect the masked BAN
     layer exists to prevent.
+
+    That zeroing was not enough on its own, and the test that was meant to catch
+    it ran the model in `.eval()`, where BatchNorm reads frozen running
+    statistics and the defect is invisible. In `.train()` the normalisation
+    still averaged over the padding; see MaskedBatchNorm1d for the measured
+    size of it. `masked_norm=True` fixes it and is off by default, because the
+    nine committed runs under results/runs/ were trained with the shipped
+    behaviour and must stay reproducible from the code that produced them. The
+    E3DTI branches are unaffected: their EGNN normalises per node with
+    LayerNorm, so only the 2D baseline ever had batch-composition-dependent
+    normalisation -- an asymmetry between the two arms being compared.
     """
 
-    def __init__(self, dim: int, kernels=(3, 6, 9)):
+    def __init__(self, dim: int, kernels=(3, 6, 9), masked_norm: bool = False):
         super().__init__()
+        self.masked_norm = masked_norm
         self.aa = nn.Embedding(21, dim)
         self.convs = nn.ModuleList(
             [
@@ -266,7 +322,7 @@ class DrugBANProteinEncoder(nn.Module):
                 for k in kernels
             ]
         )
-        self.norms = nn.ModuleList([nn.BatchNorm1d(dim) for _ in kernels])
+        self.norms = nn.ModuleList([MaskedBatchNorm1d(dim) for _ in kernels])
 
     def forward(self, graph):
         batch, index = graph["batch"], graph["idx"]
@@ -281,8 +337,9 @@ class DrugBANProteinEncoder(nn.Module):
 
         x = dense.transpose(1, 2)
         for conv, norm in zip(self.convs, self.norms):
-            x = F.relu(norm(conv(x)[..., :length]))
-            x = x * mask[:, None, :]
+            normed = conv(x)[..., :length]
+            normed = norm(normed, mask) if self.masked_norm else norm(normed)
+            x = F.relu(normed) * mask[:, None, :]
         return x.transpose(1, 2)[batch, index]
 
 
@@ -496,11 +553,17 @@ class DrugBAN2D(nn.Module):
     """
 
     def __init__(
-        self, dim=128, drug_layers=3, ban_dim=256, heads=2, drug_chirality=False
+        self,
+        dim=128,
+        drug_layers=3,
+        ban_dim=256,
+        heads=2,
+        drug_chirality=False,
+        masked_protein_norm=False,
     ):
         super().__init__()
         self.drug = DrugBANDrugEncoder(dim, drug_layers, drug_chirality)
-        self.protein = DrugBANProteinEncoder(dim)
+        self.protein = DrugBANProteinEncoder(dim, masked_norm=masked_protein_norm)
         self.bcn = weight_norm(
             MaskedBANLayer(dim, dim, ban_dim, heads), name="h_mat", dim=None
         )

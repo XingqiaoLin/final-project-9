@@ -43,7 +43,7 @@ bash reproduce.sh
 | Step | What it does |
 |---|---|
 | data store | Downloads `Xingqiao-2002/DTI` **pinned to revision `498c529b`** and builds `data/clean/dti.duckdb` plus Parquet tables |
-| tests | 26 correctness gates: batch independence, E(3) invariance, chirality blindness, parameter matching, split stability |
+| tests | 39 correctness gates: batch independence, E(3) invariance, chirality blindness, parameter matching, split stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement |
 | trivial baselines | Retrains all three from scratch here (prevalence, Morgan fingerprint, fingerprint + AA composition) |
 | report numbers | Recomputes every table, paired difference and figure in `report/report.pdf` |
 

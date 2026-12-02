@@ -38,24 +38,32 @@ def frames():
 
 
 def featurise(df, gen, cache):
+    """Morgan fingerprint per drug, amino-acid composition per protein.
+
+    The two caches are separate because a single dict keyed by the raw string
+    would share one namespace between SMILES and sequences, and the alphabets
+    overlap: "C" is a valid SMILES and also a one-residue sequence. A collision
+    would hand a protein a fingerprint, or the reverse, with no error.
+    """
+    drug_cache, protein_cache = cache
     fps, aacs = [], []
     for smiles, protein in zip(df.SMILES, df.Protein):
-        if smiles not in cache:
+        if smiles not in drug_cache:
             mol = Chem.MolFromSmiles(smiles)
-            cache[smiles] = (np.zeros(1024, dtype=np.float32) if mol is None
-                             else np.array(gen.GetFingerprintAsNumPy(mol), dtype=np.float32))
-        fps.append(cache[smiles])
-        if protein not in cache:
+            drug_cache[smiles] = (np.zeros(1024, dtype=np.float32) if mol is None
+                                  else np.array(gen.GetFingerprintAsNumPy(mol), dtype=np.float32))
+        fps.append(drug_cache[smiles])
+        if protein not in protein_cache:
             counts = np.array([protein.count(a) for a in AA], dtype=np.float32)
-            cache[protein] = counts / max(len(protein), 1)
-        aacs.append(cache[protein])
+            protein_cache[protein] = counts / max(len(protein), 1)
+        aacs.append(protein_cache[protein])
     return np.vstack(fps), np.vstack(aacs)
 
 
 def main():
     data = frames()
     gen = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=1024)
-    cache = {}
+    cache = ({}, {})
     feats = {k: featurise(v, gen, cache) for k, v in data.items()}
     y = {k: v.y.values for k, v in data.items()}
 

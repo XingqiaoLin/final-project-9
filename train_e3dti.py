@@ -73,6 +73,15 @@ def parse_args():
         "mirror image -- and ~45%% of benchmark drugs have a stereocentre.",
     )
     parser.add_argument(
+        "--masked-protein-norm",
+        action="store_true",
+        help="2D baseline only: compute the protein CNN's BatchNorm statistics "
+        "over real residues instead of over the padded dense tensor. Without "
+        "it a protein's embedding depends in training on the longest protein "
+        "batched beside it. Off by default so the committed runs stay "
+        "reproducible; see e3dti.model.MaskedBatchNorm1d.",
+    )
+    parser.add_argument(
         "--arch",
         choices=ARCHITECTURES,
         default="e3dti",
@@ -138,6 +147,12 @@ def build_model(args):
     parameter-count script and the tests cannot disagree about what
     `--arch drugban_matched` means."""
     if args.arch == "e3dti":
+        if getattr(args, "masked_protein_norm", False):
+            raise ValueError(
+                "--masked-protein-norm applies to the 2D baseline's protein "
+                "CNN; E3DTI's protein branch normalises per node with "
+                "LayerNorm and has no padded BatchNorm to mask"
+            )
         return E3DTI(
             dim=args.dim,
             drug_layers=args.drug_layers,
@@ -151,7 +166,11 @@ def build_model(args):
             f"nothing for --arch {args.arch}, which has no geometry"
         )
     dim = MATCHED_BASELINE_DIM if args.arch == "drugban_matched" else args.dim
-    return DrugBAN2D(dim=dim, drug_chirality=args.drug_chirality)
+    return DrugBAN2D(
+        dim=dim,
+        drug_chirality=args.drug_chirality,
+        masked_protein_norm=getattr(args, "masked_protein_norm", False),
+    )
 
 
 def capture_rng_state():
@@ -326,6 +345,7 @@ def main():
         / (
             (args.ablation if args.arch == "e3dti" else args.arch)
             + ("_chiral" if args.drug_chirality else "")
+            + ("_maskednorm" if args.masked_protein_norm else "")
         )
         / f"seed_{args.seed}"
     )

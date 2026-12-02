@@ -5,8 +5,8 @@
 <title>Does predicted 3D structure help drug–target prediction on unseen targets?</title>
 <style>
   @page { size: letter; margin: 0.6in 0.65in; }
-  html { font-size: 9.15pt; }
-  body { font-family: "Charter", "Georgia", serif; color: #14181d; line-height: 1.33; margin: 0; }
+  html { font-size: 9.0pt; }
+  body { font-family: "Charter", "Georgia", serif; color: #14181d; line-height: 1.30; margin: 0; }
   h1 { font-size: 14.2pt; line-height: 1.22; margin: 0 0 2pt; letter-spacing: -0.01em; }
   .byline { font-size: 9pt; color: #4a5560; margin-bottom: 9pt; }
   h2 { font-size: 10pt; margin: 8.5pt 0 2.5pt; letter-spacing: 0.015em;
@@ -150,8 +150,8 @@ file, so our loader carved 10% out of <code>source_train.csv</code> — and pass
 the carve-out's <code>random_state</code>. Seeds 1/2/3 therefore trained against near-disjoint validation sets:
 only <strong>9 of 977 BioSNAP-cluster validation pairs (0.9%) were common to all three</strong>. Because
 validation selects both the checkpoint and the decision threshold, our "seed spread" was model variance
-<em>plus</em> split-resampling variance, reported in one column as if it were the first. A data-integrity audit
-written to check the benchmark found it in our own code. The fix pins the carve-out to a fixed seed (overlap
+<em>plus</em> split-resampling variance, reported in one column as if it were the first. The fix pins the
+carve-out to a fixed seed (overlap
 100%, guarded by <code>tests/test_split_stability.py</code>), and every cluster-split run produced before that
 commit was discarded and re-run. The error bars in Figure 2 exist because of this fix.</p>
 </div>
@@ -171,9 +171,9 @@ than the coordinates — geometry cannot carry it, since reflection is what dest
 134.5 GPU-minutes in total on a Colab T4.</p>
 
 <table>
-<thead><tr><th>Arm</th><th>Validation AUROC</th><th>Test AUROC</th><th>Test AUPRC</th><th>GPU min/run</th></tr></thead>
+<thead><tr><th>Arm</th><th>Validation AUROC</th><th>Test AUROC</th><th>Test AUPRC</th><th>min/run</th></tr></thead>
 <tbody>
-<tr><td>Prevalence (constant score)</td><td class="num">—</td><td class="num">0.500</td><td class="num">0.526</td><td class="num">&lt;0.1</td></tr>
+<tr><td>Prevalence (constant score)</td><td class="num">—</td><td class="num">0.500</td><td class="num">0.503</td><td class="num">&lt;0.1</td></tr>
 <tr><td>Morgan fingerprint only (LR)</td><td class="num">0.654</td><td class="num">0.516</td><td class="num">0.526</td><td class="num">&lt;0.1</td></tr>
 <tr><td>Fingerprint + AA composition (LR)</td><td class="num">0.674</td><td class="num">0.530</td><td class="num">0.540</td><td class="num">&lt;0.1</td></tr>
 <tr><td>DrugBAN matched, 2D (strong baseline)</td><td class="num">0.885 ± 0.002</td><td class="num">0.678 ± 0.006</td><td class="num">0.699 ± 0.001</td><td class="num">7.2</td></tr>
@@ -183,8 +183,7 @@ than the coordinates — geometry cannot carry it, since reflection is what dest
 </table>
 
 <p>Mean ± sample standard deviation over three seeds. The logistic-regression baselines are deterministic given
-the split, so their seed spread is exactly zero: the seed changes only the solver's random state, which does not
-move a converged convex problem.</p>
+the split, so their seed spread is exactly zero.</p>
 
 <p><strong>The trivial baselines sit near chance.</strong> At 0.530 test AUROC, fingerprint-plus-composition is
 barely above a coin flip, against 0.674 on validation — the clearest statement of what the cluster split costs:
@@ -241,9 +240,13 @@ comparison is fair, but none converged and the ordering could change with longer
 <strong>Protein contact topology survives the shuffle:</strong> the k-NN edges are built once from true
 coordinates and not rebuilt, so for the protein branch the precise claim is that continuous geometry
 <em>beyond the contact graph</em> contributes nothing; the drug graph is fully connected, so the drug side is a
-clean test. Rebuilding protein edges from shuffled coordinates is the most valuable run left.
+clean test. Rebuilding protein edges from shuffled coordinates is the run that would close that gap.
 <strong>One dataset.</strong> BioSNAP cluster only; the full matrix is roughly 277 GPU-hours.
-<strong>Not comparable with published DrugBAN.</strong> Our baseline is a reimplementation, by design.</p>
+<strong>Not comparable with published DrugBAN.</strong> Our baseline is a reimplementation, by design.
+<strong>The arms were not matched on normalisation.</strong> The baseline's protein CNN normalised over padding
+(Section 6); E3DTI uses LayerNorm per node and never did. Capacity was matched, this was not, and the handicap
+sat on the losing side of condition (i), so +0.046 is an upper bound. Re-running the baseline with
+<code>--masked-protein-norm</code> is the most valuable run left.</p>
 
 <h3>Figures shown in the talk that this zip does not regenerate</h3>
 
@@ -252,7 +255,7 @@ clean test. Rebuilding protein edges from shuffled coordinates is the most valua
 training/tuning set, versus 100% on BioSNAP random) measures sequence similarity — weaker and more informative
 than the exact-entity overlap in Figure 1a, and it agrees with it. Its population checks out against our store:
 the six per-split counts on that slide (1,439 / 356 / 1,816 / 468 / 773 / 207) are exactly the unique test
-proteins per split. The identity values themselves are not regenerated here.</p>
+proteins per split.</p>
 
 <p>The <strong>six-benchmark bar chart</strong> we report with a warning. Its DrugBAN in-domain bars coincide
 with DrugBAN's <em>published</em> values (BindingDB 0.960 vs published 0.960±0.001; Human 0.983 vs a published
@@ -279,21 +282,25 @@ duplication table and the 47.7% stereocentre figure regenerate on each run.</p>
 training and writes into every <code>results.json</code>, so each run records what its data looked like, and
 <code>--clean-splits</code> refuses to proceed if leakage survives cleaning.</p>
 
-<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 26
+<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 39
 unit tests, written as correctness gates rather than coverage: batch-independence and E(3)-invariance are
 asserted numerically, the 2D baseline's predictions are asserted <em>exactly</em> unchanged under rotation and
 reflection, and the parameter-matching test fails if the architectures drift more than 2% apart.
 <code>test_split_stability.py</code> exists because of the validation-carve-out bug in Section 4 —
 <strong>the practice that caught it was writing an audit of someone else's data and pointing it at our
 own</strong>. A padding-mask bug in the attention layer, found the same way, had let a prediction depend on the
-largest graph in its batch.</p>
+largest graph in its batch. A later audit found that class of bug again, and <em>why the test missed
+it</em> is the lesson: the baseline's protein CNN normalised over its padded tensor, so in training a protein's
+features moved with whatever was batched beside it — 500 columns of pure padding shift a 20-residue protein's
+embedding norm from 28.1 to 72.9. The test ran in <code>eval()</code>, where BatchNorm reads frozen statistics
+and the defect cannot appear. Fixed behind <code>--masked-protein-norm</code>, off by default so the committed
+runs stay reproducible.</p>
 
 <p><strong>Experiment tracking and crash tolerance.</strong> Each run writes <code>history.csv</code> every
 epoch and a <code>results.json</code> whose presence marks it complete, so the matrix runner can be re-issued
 until everything finishes. <code>--resume</code> restores model, optimizer, scheduler, early-stopping counters
 and RNG state, and is verified against a real <code>SIGKILL</code> by <code>scripts/verify_resume.py</code>
-rather than assumed to work. An unplanned check on that discipline: the baseline arm ran once before a session
-loss and once after, returning identical metrics to four decimals with the same best epoch.</p>
+rather than assumed to work.</p>
 
 <p><strong>Uncertainty.</strong> Every claim is paired by seed and carries a sample standard deviation, which
 is what let us separate a +0.046 effect we trust from a +0.013 one we do not.
@@ -303,11 +310,12 @@ passed the deletion test for this question, and an unchecked LLM would have adde
 <h2>7. Reproducing this report</h2>
 
 <p><code>uv sync --frozen</code>, then <code>bash reproduce.sh</code>: builds the data store from the pinned
-revision, runs the 26 tests, recomputes the trivial baselines, and regenerates <code>report/numbers.json</code>
+revision, runs the 39 tests, recomputes the trivial baselines, and regenerates <code>report/numbers.json</code>
 and both figures — ten minutes on a laptop CPU, no GPU, no API key, and a second run writes a byte-identical
 <code>numbers.json</code>. Re-training the three deep arms is GPU work (~135 T4-minutes; commands in
 <code>docs/results.md</code>); all nine runs' artifacts are committed, and the generator re-verifies each run's
-best epoch against its own history before using it.</p>
+best epoch and validation AUROC against its own history, refusing to write a number a run's epoch log
+contradicts. Every row of the results table, trivial baselines included, comes from that one file.</p>
 
 <p class="contrib"><strong>Contributions.</strong>
 <strong>Xingqiao Lin</strong> led the protein branch and built the shared dataset — the AlphaFold 3 predictions

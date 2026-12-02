@@ -12,7 +12,16 @@ import torch
 from rdkit import Chem
 from sklearn.model_selection import train_test_split
 
-from .model import ATOM_VOCAB, CHIRALITY_VOCAB, N_BOND, SEP_BINS, collate_graphs
+# ATOM_VOCAB, CHIRALITY_VOCAB and N_BOND are imported for the coupling they
+# document: the integer columns built below must stay inside the embedding
+# widths model.py declares. tests/test_feature_vocab.py enforces it.
+from .model import (  # noqa: F401
+    ATOM_VOCAB,
+    CHIRALITY_VOCAB,
+    N_BOND,
+    SEP_BINS,
+    collate_graphs,
+)
 
 
 ELEMENTS = ["C", "N", "O", "S", "F", "Cl", "Br", "I", "P", "B", "Si", "Se"]

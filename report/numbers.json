@@ -1,6 +1,7 @@
 {
   "runs": [
     {
+      "val_auroc_vs_history": 0.0,
       "arm": "drugban_matched",
       "label": "DrugBAN matched (2D)",
       "seed": 1,
@@ -28,6 +29,7 @@
       }
     },
     {
+      "val_auroc_vs_history": 0.0,
       "arm": "drugban_matched",
       "label": "DrugBAN matched (2D)",
       "seed": 2,
@@ -55,6 +57,7 @@
       }
     },
     {
+      "val_auroc_vs_history": 0.0,
       "arm": "drugban_matched",
       "label": "DrugBAN matched (2D)",
       "seed": 3,
@@ -82,6 +85,7 @@
       }
     },
     {
+      "val_auroc_vs_history": 0.0,
       "arm": "full",
       "label": "E3DTI full (3D)",
       "seed": 1,
@@ -109,6 +113,7 @@
       }
     },
     {
+      "val_auroc_vs_history": 0.0,
       "arm": "full",
       "label": "E3DTI full (3D)",
       "seed": 2,
@@ -136,6 +141,7 @@
       }
     },
     {
+      "val_auroc_vs_history": 0.0,
       "arm": "full",
       "label": "E3DTI full (3D)",
       "seed": 3,
@@ -163,6 +169,7 @@
       }
     },
     {
+      "val_auroc_vs_history": 0.00041509433962261255,
       "arm": "shuffled_coords",
       "label": "E3DTI shuffled coords",
       "seed": 1,
@@ -190,6 +197,7 @@
       }
     },
     {
+      "val_auroc_vs_history": 0.000633123689727344,
       "arm": "shuffled_coords",
       "label": "E3DTI shuffled coords",
       "seed": 2,
@@ -217,6 +225,7 @@
       }
     },
     {
+      "val_auroc_vs_history": -2.935010482196798e-05,
       "arm": "shuffled_coords",
       "label": "E3DTI shuffled coords",
       "seed": 3,
@@ -279,6 +288,37 @@
       "gpu_minutes": 18.809657216072083
     }
   ],
+  "trivial_baselines": [
+    {
+      "arm": "prevalence",
+      "label": "Prevalence (constant score)",
+      "val_auroc": null,
+      "test_auroc": 0.5,
+      "test_auprc": 0.5027746947835738,
+      "test_auroc_sd": 0.0
+    },
+    {
+      "arm": "drug_only",
+      "label": "Morgan fingerprint only (LR)",
+      "val_auroc": 0.6544129979035639,
+      "test_auroc": 0.5163641201513718,
+      "test_auprc": 0.5257787959493612,
+      "test_auroc_sd": 0.0
+    },
+    {
+      "arm": "fp_plus_aac",
+      "label": "Fingerprint + AA composition (LR)",
+      "val_auroc": 0.6744234800838574,
+      "test_auroc": 0.530387693156733,
+      "test_auprc": 0.5401428947900404,
+      "test_auroc_sd": 0.0
+    }
+  ],
+  "trivial_baseline_pairs": {
+    "train": 8787,
+    "val": 977,
+    "test": 901
+  },
   "overlap": [
     {
       "dataset": "biosnap",

@@ -28,6 +28,7 @@ Done.
 The three deep-model arms are GPU work and are NOT retrained by this script.
 Their raw per-run artifacts are committed under results/runs/ and are what
 make_report_numbers.py reads; it re-verifies each run's reported best epoch
-against that run's own history.csv before using it. To retrain them (~135
+and validation AUROC against that run's own history.csv before using it, and
+refuses to write numbers.json if they disagree. To retrain them (~135
 GPU-minutes on a T4) see docs/results.md.
 MSG
