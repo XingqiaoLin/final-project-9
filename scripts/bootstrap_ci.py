@@ -8,6 +8,17 @@ hundred proteins that is the question with the bigger answer. Rows sharing a
 protein are not independent, so an ordinary bootstrap over rows understates the
 interval; this resamples whole proteins instead.
 
+How much the clustering buys depends on the split, and on this one it is less
+than it sounds: BioSNAP cluster's 901 test rows come from 468 proteins, 58.3%
+of which contribute exactly one pair. For those the cluster is a single row and
+this reduces to an ordinary bootstrap. It still matters for the 41.7% with two
+or more, and it can only ever be the more conservative of the two, so it is the
+right default. The same count rules something else out: a per-protein, or
+macro, AUROC cannot be computed on this split, because a protein with one pair
+has no within-protein ranking to score. Pooled AUROC is not a preference here,
+it is the only option, and any reading of it should keep in mind that it is
+partly a comparison between proteins rather than within them.
+
 It needs per-pair predictions. The nine committed runs predate the trainer
 writing them, so this prints what is missing and exits 0 rather than failing: a
 reproduction must not break because an optional analysis has nothing to read.
@@ -135,6 +146,15 @@ def main():
             "including the ones the Colab notebooks produce. Nothing is wrong."
         )
         return
+
+    # Say what the clustering is working with, beside the intervals it
+    # produces: a reader cannot judge one without the other.
+    sizes = next(iter(predictions.values())).groupby("pid").size()
+    print(
+        f"{int(sizes.sum())} test rows over {len(sizes)} proteins, "
+        f"{100 * (sizes == 1).mean():.1f}% of them contributing one pair; for "
+        "those the cluster is a single row and this reduces to a row bootstrap"
+    )
 
     report = {"arms": {}, "paired": {}}
     for (dataset, arm, seed), frame in sorted(predictions.items()):

@@ -59,7 +59,7 @@ All E3DTI ablations keep the BAN and decoder fixed. These are controlled E3DTI
 ablations, not DrugBAN. There are two families, and they answer different
 questions.
 
-**Switch-off family** — `no_drug_3d`, `no_protein_3d`, `no_3d`. Disabling drug
+**Switch-off family.** `no_drug_3d`, `no_protein_3d`, `no_3d`. Disabling drug
 geometry removes distance features and coordinate updates from the drug EGNN.
 Disabling protein geometry additionally replaces spatial-nearest protein edges
 with sequence-nearest edges.
@@ -69,7 +69,7 @@ coordinate-update MLP stops contributing. A drop in score is therefore open to
 the objection that the model simply had less to work with, which is the
 confound raised in the check-in feedback.
 
-**Shuffle family** — `shuffled_coords`, `shuffled_drug_coords`,
+**Shuffle family.** `shuffled_coords`, `shuffled_drug_coords`,
 `shuffled_protein_coords`. This is the capacity-matched control. Architecture,
 parameter count and every code path are identical to `full`; a fresh random
 permutation reassigns the coordinates among the nodes of each graph on every
