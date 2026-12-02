@@ -14,7 +14,7 @@ that discussion, kept so it does not live only on GitHub.
 | Regeneration | `uv sync --frozen && bash reproduce.sh`, about 20 CPU-minutes, no GPU and no API key |
 | Full regeneration | `bash reproduce.sh --with-training` also retrains the three deep arms and compares them with the committed figures (GPU, ~135 T4-minutes) |
 | Verification | unzipped into an empty directory with the venv and every generated file deleted; `numbers.json`, `trivial_baseline.json`, `protein_identity.json` and both figures come back byte-identical |
-| Tests | 96, all passing |
+| Tests | 104, all passing |
 | Zip | 147 MB against a 500 MB limit, no secrets, `data/raw` and `data/clean` included |
 | Canvas | team agreement, proposal and status check confirmed submitted |
 
@@ -147,6 +147,16 @@ between two quite different sentences:
 
 The notebook's last cell states which happened. Either way the document as it
 stands is correct; this widens what it is entitled to say.
+
+**An explanation we tested and had to drop.** The drug geometry is one
+arbitrary RDKit conformer per compound, which invites the reading that
+condition (ii) failed because there was no stable geometry to destroy. Over 400
+compounds, re-generating a conformer moves a typical interatomic distance by
+0.46 A against the shuffle's 3.34, so the control removes about seven times
+what re-generation does. The explanation does not hold and the document says
+so. It does leave a ceiling worth knowing: 26% of atom pairs move by more than
+one RBF centre spacing, so a quarter of the pairwise geometry is not stable at
+the resolution the encoder reads.
 
 **A capacity detail worth knowing.** `EGNN.forward` returns node features and
 discards the updated coordinates, so each branch's final coordinate MLP, 33,280

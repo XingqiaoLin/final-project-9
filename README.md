@@ -54,11 +54,12 @@ bash reproduce.sh --with-training  # the deep arms too (GPU, ~135 T4-minutes)
 | Step | What it does |
 |---|---|
 | data store | Downloads `Xingqiao-2002/DTI` **pinned to revision `498c529b`** and builds `data/clean/dti.duckdb` plus Parquet tables |
-| tests | 96 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm, the document's own numbers against `numbers.json`, how much geometry each control actually removes, effective versus nominal capacity, the clustered bootstrap against predictions whose answer is known, that the validation carve-out matches the test condition |
+| tests | 104 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm, the document's own numbers against `numbers.json`, how much geometry each control actually removes, effective versus nominal capacity, the clustered bootstrap against predictions whose answer is known, that the validation carve-out matches the test condition, that a regenerated conformer keeps its atom order |
 | trivial baselines | Retrains all three from scratch here (prevalence, Morgan fingerprint, fingerprint + AA composition) |
 | sequence identity | Aligns every test protein against its split's train and validation proteins (`scripts/protein_identity_audit.py`) |
 | control strength | Measures how much geometry each control actually removes, and which parameters take no gradient (`scripts/control_strength_audit.py`) |
 | selection set | What selecting on an in-domain validation set costs, swept on CPU (`scripts/selection_set_audit.py`) |
+| conformer stability | Whether a second conformer of the same molecule moves distances as far as the shuffle control does (`scripts/conformer_stability_audit.py`) |
 | report numbers | Recomputes every table, paired difference and figure in `report/report.pdf` |
 | training determinism | Trains a scaled-down run twice on CPU and compares it bit for bit, then checks two seeds disagree |
 

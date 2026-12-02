@@ -212,6 +212,28 @@ def selection_set_table():
     return report
 
 
+def conformer_stability_table():
+    """Whether the drug geometry is stable enough to carry signal."""
+    path = ROOT / "results/conformer_stability.json"
+    if not path.exists():
+        raise SystemExit(
+            f"{path} is missing; run scripts/conformer_stability_audit.py "
+            "first (reproduce.sh does this in step 4)"
+        )
+    report = json.loads(path.read_text())
+    # The document uses this to rule out an explanation of the headline null
+    # result. If regeneration ever moved distances as far as the shuffle does,
+    # the explanation would be back and the sentence would be wrong.
+    if report["regenerated_as_share_of_shuffled"] > 0.5:
+        raise SystemExit(
+            "regenerating a conformer now moves distances "
+            f"{100 * report['regenerated_as_share_of_shuffled']:.0f}% as far "
+            "as the shuffle; the document rules that explanation out and would "
+            "need rewriting"
+        )
+    return report
+
+
 def full_matrix_cost(con, runs):
     """What the 72-run matrix would have cost, derived rather than asserted.
 
@@ -404,6 +426,7 @@ def main():
         "protein_identity": identity_table(),
         "control_strength": control_strength_table(),
         "selection_set": selection_set_table(),
+        "conformer_stability": conformer_stability_table(),
         "trivial_baseline_pairs": trivial_raw["n_pairs"],
         "overlap": overlap.to_dict("records"),
         "integrity": integrity.to_dict("records"),

@@ -108,6 +108,30 @@ Two caveats to state when reporting the shuffle family:
   RNG state on resume, so a run is reproducible, but the shuffle arms carry an
   extra source of within-run noise that `full` does not.
 
+## What the drug geometry is
+
+Every compound has one ETKDGv3+MMFF94 conformer, generated once. It is a
+low-energy guess, not the bound pose, and a second run of the generator returns
+a different one. That invites an explanation of the failed condition (ii): if
+the stored conformer were arbitrary, the shuffle would be destroying nothing.
+
+`scripts/conformer_stability_audit.py` tests that explanation and it does not
+hold. Over 400 compounds, re-generating a conformer moves a typical
+interatomic distance by 0.46 A against the shuffle's 3.34, so the control
+destroys roughly seven times what re-generation does. The shuffle is removing
+something the input really had.
+
+What the same measurement does establish is a ceiling: 26% of atom pairs move
+by more than one RBF centre spacing (0.65 A), which is the scale at which the
+encoder can tell two distances apart. So about a quarter of the pairwise
+geometry is not reproducible at the model's own resolution. Any claim that
+fine geometric detail carries signal has to survive that, and it is consistent
+with the protein-side result, where what survives the shuffle is the contact
+graph rather than the distances on it.
+
+A multi-conformer ensemble is the obvious next step and is not implemented:
+it would change the data model everywhere and was out of scope here.
+
 ## Official DrugBAN baseline
 
 Use the official repository in a separate legacy environment because its

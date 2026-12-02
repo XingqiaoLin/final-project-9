@@ -6,13 +6,13 @@
 <style>
   @page { size: letter; margin: 0.55in 0.6in; }
   html { font-size: 9.0pt; }
-  body { font-family: "Charter", "Georgia", serif; color: #14181d; line-height: 1.26; margin: 0; }
+  body { font-family: "Charter", "Georgia", serif; color: #14181d; line-height: 1.245; margin: 0; }
   h1 { font-size: 14.2pt; line-height: 1.22; margin: 0 0 2pt; letter-spacing: -0.01em; }
   .byline { font-size: 9pt; color: #4a5560; margin-bottom: 9pt; }
   h2 { font-size: 10pt; margin: 7.5pt 0 2.5pt; letter-spacing: 0.015em;
        text-transform: uppercase; color: #0f1419; border-bottom: 0.8pt solid #c9d0d8; padding-bottom: 2pt; }
   h3 { font-size: 9.6pt; margin: 5.5pt 0 1.5pt; font-style: italic; font-weight: 600; }
-  p { margin: 0 0 3.5pt; text-align: justify; hyphens: auto; }
+  p { margin: 0 0 3.3pt; text-align: justify; hyphens: auto; }
   table { border-collapse: collapse; width: 100%; font-size: 8.1pt; margin: 3pt 0 5pt;
           font-family: "Helvetica Neue", Arial, sans-serif; }
   th { text-align: right; font-weight: 600; border-bottom: 0.9pt solid #39424c; padding: 2.6pt 4pt; }
@@ -22,7 +22,7 @@
   .num { font-variant-numeric: tabular-nums; }
   strong { font-weight: 700; }
   figure { margin: 4pt 0 5pt; page-break-inside: avoid; }
-  figure img { width: 66%; display: block; margin: 0 auto; }
+  figure img { width: 62%; display: block; margin: 0 auto; }
   figcaption { font-size: 7.9pt; color: #3d4752; margin-top: 3pt; line-height: 1.33;
                font-family: "Helvetica Neue", Arial, sans-serif; }
   .caplabel { font-weight: 700; color: #14181d; }
@@ -230,7 +230,11 @@ the model.</p>
 <p>Without the shuffle control, the honest-looking report from this same data would have been "predicted 3D
 structure helps on unseen targets, +0.046 AUROC", a clean claim with the wrong mechanism behind it. Whatever
 E3DTI does better comes from elsewhere: the message-passing scheme, the protein contact graph, or the richer
-atom featurisation. Note also the inversion: the 2D baseline wins on validation and loses on
+atom featurisation. One explanation we can rule out is that the drug geometry was arbitrary to begin with:
+re-generating a compound's conformer moves a typical interatomic distance by 0.46&nbsp;&Aring; against the
+shuffle's 3.34, 14% as far, so the control destroys something the input really had. It does bound what could
+be learned, 26% of atom pairs still moving by more than one RBF centre spacing (0.65&nbsp;&Aring;), the scale
+at which the encoder tells two distances apart. Note also the inversion: the 2D baseline wins on validation and loses on
 test. A model that looks better in-distribution generalises worse, and on the random split, where 97.4% of
 test pairs are recognition, this would have been invisible.</p>
 
@@ -290,7 +294,7 @@ direction between the arms undetermined.</p>
 
 <p><strong>The talk's results table is superseded, and on the control arm its sign is opposite.</strong> It
 reported one seed (baseline 0.6590, full 0.7085, shuffled <em>0.7267</em>, shuffled ahead by 0.018) from runs
-predating the validation-carve-out fix in §4; every cluster run made before it was discarded and re-run. §5
+predating the validation-carve-out fix in §4, all of which were discarded. §5
 replaces them: three seeds, full ahead by 0.0128. The verdict is unchanged either way, a difference this far
 inside the seed spread not being interpretable, but no number from that slide should be quoted.</p>
 
@@ -315,18 +319,18 @@ chart cannot be sourced. Mixing measured with quoted values in one chart is what
 
 <p><strong>Reproducible environment.</strong> <code>uv</code> with a committed <code>uv.lock</code> pins every
 dependency, including torch 2.15 and RDKit 2026.09.3. Not decoration: free GPU sessions died three times and
-wiped <code>/kaggle/working</code>, and rebuilding an identical environment in one command is what made the
-re-runs comparable with the lost ones.</p>
+wiped <code>/kaggle/working</code>, and rebuilding the environment in one command is what made the re-runs
+comparable with the lost ones.</p>
 
 <p><strong>Data store.</strong> <code>scripts/build_data_store.py</code> downloads the pinned revision and
 writes a DuckDB database plus Parquet files with a row-count manifest. Every count in Sections 2 and 4 is a SQL
-query against that store rather than a number typed into prose.</p>
+query against it rather than a number typed into prose.</p>
 
 <p><strong>Validation as a gate, not a report.</strong> <code>e3dti.data.audit_splits</code> runs before
-training and writes into every <code>results.json</code>, and <code>--clean-splits</code> refuses to proceed if
+training and writes into every <code>results.json</code>; <code>--clean-splits</code> refuses to proceed if
 leakage survives cleaning.</p>
 
-<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 96
+<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 104
 unit tests, written as correctness gates rather than coverage: E(3)-invariance and batch-independence are
 asserted numerically, and the parameter-matching test fails if the architectures drift more than 2% apart.
 <code>test_split_stability.py</code> exists because of the validation-carve-out bug in Section 4.
@@ -337,8 +341,8 @@ normalised over its padded tensor. <em>Why the test missed it</em> is the lesson
 <code>eval()</code>, where BatchNorm reads frozen statistics and the defect cannot appear.</p>
 
 <p><strong>Experiment tracking and crash tolerance.</strong> Each run writes <code>history.csv</code> every
-epoch and a <code>results.json</code> whose presence marks it complete, so the matrix runner can be re-issued
-until everything finishes. <code>--resume</code> restores model, optimizer, scheduler, counters and RNG state, and is verified against a
+epoch, a <code>results.json</code> whose presence marks it complete, and its per-pair predictions.
+<code>--resume</code> restores model, optimizer, scheduler, counters and RNG state, and is verified against a
 real <code>SIGKILL</code> by <code>scripts/verify_resume.py</code> rather than assumed to work.</p>
 
 <p><strong>Uncertainty.</strong> Every claim is paired by seed and carries a sample standard deviation, which
@@ -347,7 +351,7 @@ is what let us separate a +0.046 effect we trust from a +0.013 one we do not.
 test for this question, and an unchecked LLM would have added surface without evidence.</p>
 
 <p><strong>Reproducing this document.</strong> <code>uv sync --frozen</code>, then
-<code>bash reproduce.sh</code>: builds the store from the pinned revision, runs the 96 tests, recomputes the
+<code>bash reproduce.sh</code>: builds the store from the pinned revision, runs the 104 tests, recomputes the
 trivial baselines and every audit, and regenerates <code>report/numbers.json</code> and both figures. Twenty
 CPU-minutes, no GPU, no API key, byte-identical on a second run. The three deep arms are 135 T4-minutes, so
 that path reads their committed artifacts; because an artifact shows a number was once produced and not that
