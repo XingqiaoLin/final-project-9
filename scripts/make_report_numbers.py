@@ -137,6 +137,38 @@ def trivial_table():
     return rows, t
 
 
+def full_matrix_cost(con, runs):
+    """What the 72-run matrix would have cost, derived rather than asserted.
+
+    The document says one dataset only, and has to say what the alternative
+    would have cost. That figure began as a pre-run estimate of 4.6 minutes per
+    epoch, which our own artifacts do not support: the E3DTI arm ran 8,787
+    training pairs for 10 epochs in 18.8 minutes, so 12.8 ms per
+    (training pair x epoch). Scaling that by each split's own training size is
+    a number a reader can check from this store and the committed runs, which
+    the 4.6 was not.
+
+    The matrix is scripts/run_experiment_matrix.py with --all-datasets
+    --all-ablations: 6 splits x 4 geometry ablations x 3 seeds = 72 runs.
+    """
+    arm = runs[runs.arm == "full"].iloc[0]
+    seconds_per_pair_epoch = arm.seconds / (arm.epochs * arm.n_train)
+    train_pairs = con.execute(
+        "SELECT sum(c) FROM (SELECT count(*) AS c FROM pairs "
+        "WHERE frame='train' GROUP BY dataset, split)"
+    ).fetchone()[0]
+    runs_per_split = 4 * 3  # four geometry ablations, three seeds
+    return {
+        "seconds_per_train_pair_epoch": float(seconds_per_pair_epoch),
+        "train_pairs_across_six_splits": int(train_pairs),
+        "runs": 6 * runs_per_split,
+        "epochs_assumed": 50,
+        "gpu_hours": float(
+            seconds_per_pair_epoch * train_pairs * runs_per_split * 50 / 3600
+        ),
+    }
+
+
 def overlap_table(con):
     """Share of test pairs whose drug and protein both appear in training."""
     rows = []
@@ -313,6 +345,7 @@ def main():
         },
         "split_sizes": {"train": int(runs.n_train.iloc[0]), "val": int(runs.n_val.iloc[0]),
                         "test": int(runs.n_test.iloc[0])},
+        "full_matrix_cost": full_matrix_cost(con, runs),
         "total_gpu_minutes": float(runs.seconds.sum() / 60),
         "store": json.loads((ROOT / "data/clean/manifest.json").read_text()),
     }

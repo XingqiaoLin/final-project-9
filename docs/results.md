@@ -137,8 +137,11 @@ That is an unplanned but welcome check on the seed discipline.
   the precise claim is that continuous geometry *beyond contacts* contributes
   nothing. The drug graph is fully connected, so the drug side is a clean test.
   Rebuilding protein edges from shuffled coordinates would close this.
-- **One dataset.** BioSNAP only. A 50-epoch run costs ~3.9 GPU-hours and the
-  full matrix in `experiment_protocol.md` is ~277.
+- **One dataset.** BioSNAP only. From the measured 12.8 ms per
+  training-pair-epoch, a 50-epoch run on biosnap/cluster is ~1.6 GPU-hours and
+  the 72-run matrix in `experiment_protocol.md` is ~180, not the ~277 the
+  slides quote from a pre-run estimate. See `full_matrix_cost` in
+  `report/numbers.json`.
 - The baseline is a reimplementation inside this pipeline, not the official
   DrugBAN repository, so these numbers are **not** comparable with published
   DrugBAN results. See `README.md` for why that trade was made.

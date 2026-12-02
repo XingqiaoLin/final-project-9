@@ -23,6 +23,14 @@ The 3D-aware architecture beats the capacity-matched 2D baseline out of domain
 by +0.046 AUROC, the same sign on every seed. But shuffling the coordinates
 every forward pass does **not** hurt it (+0.013, against a paired standard
 deviation of 0.019), so the predicted geometry cannot be shown to contribute.
+
+**Read +0.046 as an upper bound.** The baseline's protein CNN normalised over
+padded positions, so during training a protein's features moved with the
+longest protein batched beside it; E3DTI's branches use LayerNorm per node and
+never did. The arms were matched on capacity but not on normalisation, and the
+handicap fell on the arm that lost. Fixed behind `--masked-protein-norm`, off
+by default so the nine committed runs stay reproducible from the code that
+produced them. Re-running the baseline with it is the open experiment.
 We prespecified both conditions; one passed and one failed, and the document
 reports both halves.
 
@@ -122,6 +130,13 @@ The BAN implementation passes drug and protein padding masks explicitly. It
 zeros both invalid attention entries and projected padding features, preventing
 FCNet biases from making a prediction depend on the largest graph in a batch.
 
+The 2D baseline's protein CNN had the same class of defect in a second place,
+found later: its `BatchNorm1d` averaged over the padded dense tensor. That one
+bites only in `train()`, where BatchNorm computes batch statistics; in `eval()`
+it reads frozen running statistics, which is why the test asserting padding
+independence passed. `--masked-protein-norm` fixes it, off by default. See
+`e3dti.model.MaskedBatchNorm1d` and `tests/test_protein_norm_padding.py`.
+
 ## 6: one smoke run
 
 This checks the complete pipeline but is not a scientific result:
@@ -204,8 +219,12 @@ session ends on a finished run. Re-run the same command in a new session until
 the matrix is complete. `--dry-run` prints the plan and what is already done.
 
 The matrix it runs is the reduced one, not the 72-run matrix in
-`docs/experiment_protocol.md`. At a measured ~4.6 minutes per epoch on a T4,
-72 runs is roughly 277 GPU-hours — about nine weeks of a 30-hour weekly quota.
+`docs/experiment_protocol.md`. At the 12.8 ms per training-pair-epoch the
+committed E3DTI runs actually measured, and each split's own training size,
+72 runs at 50 epochs is roughly **180 GPU-hours** — about six weeks of a
+30-hour weekly quota. `report/numbers.json` carries the derivation under
+`full_matrix_cost`. An earlier pre-run estimate of ~4.6 min/epoch put this at
+277 and is what the slides say; it is 55% above anything we measured.
 
 ## 7: multiple seeds
 

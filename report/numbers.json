@@ -523,6 +523,13 @@
     "val": 977,
     "test": 901
   },
+  "full_matrix_cost": {
+    "seconds_per_train_pair_epoch": 0.01283629684029307,
+    "train_pairs_across_six_splits": 83436,
+    "runs": 72,
+    "epochs_assumed": 50,
+    "gpu_hours": 178.5015438611154
+  },
   "total_gpu_minutes": 134.54672231674195,
   "store": {
     "repo": "Xingqiao-2002/DTI",
