@@ -46,6 +46,22 @@ Two caveats to state when reporting the shuffle family:
   topology survives the shuffle. The protein result therefore measures whether
   continuous geometry helps *beyond* the contact graph. The drug graph is fully
   connected, so it carries no such topology and the drug result is clean.
+
+  How much survives is measured, not assumed:
+  `scripts/control_strength_audit.py` reports that the retained edges still
+  name **99.97%** of long-range Ca contacts (under 8 A, more than 16 apart in
+  sequence) across 393 structures, with the worst protein at 95.0%, and that
+  31.7% of the spatial edges join residues a sequence model could not have
+  placed. So this is not a small residue of geometry: on the protein side the
+  shuffle is a control on coordinate values and on nothing else.
+
+  `--scramble-protein-graph` permutes the coordinates *before* the k-NN is
+  built, which takes the contact map with them (recovery drops to 4.7%) while
+  leaving node count, edge count and parameter count unchanged. It is the
+  complete protein control; `--ablation shuffled_coords
+  --scramble-protein-graph` is the arm to run for any claim of the form "3D
+  structure does not help". The permutation is keyed to the protein id, not to
+  the training seed, because the edge set is part of the input.
 - Because the permutation is redrawn each forward pass, evaluation of these
   ablations is stochastic. It is seeded and is restored with the rest of the
   RNG state on resume, so a run is reproducible, but the shuffle arms carry an

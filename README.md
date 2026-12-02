@@ -54,11 +54,20 @@ bash reproduce.sh --with-training  # the deep arms too (GPU, ~135 T4-minutes)
 | Step | What it does |
 |---|---|
 | data store | Downloads `Xingqiao-2002/DTI` **pinned to revision `498c529b`** and builds `data/clean/dti.duckdb` plus Parquet tables |
-| tests | 70 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm, the document's own numbers against `numbers.json` |
+| tests | 78 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm, the document's own numbers against `numbers.json`, how much geometry each control actually removes, effective versus nominal capacity |
 | trivial baselines | Retrains all three from scratch here (prevalence, Morgan fingerprint, fingerprint + AA composition) |
 | sequence identity | Aligns every test protein against its split's train and validation proteins (`scripts/protein_identity_audit.py`) |
+| control strength | Measures how much geometry each control actually removes, and which parameters take no gradient (`scripts/control_strength_audit.py`) |
 | report numbers | Recomputes every table, paired difference and figure in `report/report.pdf` |
 | training determinism | Trains a scaled-down run twice on CPU and compares it bit for bit, then checks two seeds disagree |
+
+Rebuilding the two deliverables themselves, which were ad hoc commands until
+now:
+
+```bash
+bash scripts/build_report_pdf.sh    # report.html -> report.pdf, and refuses a 5th body page
+bash scripts/build_submission.sh    # the zip and the PDF, from HEAD plus data/
+```
 
 ## Retraining the deep arms
 
@@ -93,6 +102,14 @@ python scripts/retrain_and_compare.py --arms full      # one arm at a time
 
 `notebooks/colab_retrain_all.ipynb` does the same on a free T4 and writes to
 Drive so a dropped session does not cost the retrain.
+
+Two arms are not in the committed nine, and each has a notebook that runs it in
+about an hour on a free T4 and prints what the outcome means for the document:
+
+| Notebook | Question it settles |
+|---|---|
+| `notebooks/colab_masked_norm.ipynb` | Is the +0.046 over the 2D baseline a measurement or, as the document currently says, an upper bound? |
+| `notebooks/colab_scrambled_graph.ipynb` | `--ablation shuffled_coords --scramble-protein-graph`. The in-model shuffle leaves the protein contact map intact, so the document's negative half is worded narrowly; this decides how widely it can be stated. |
 
 **On what "reproducible" can mean here.** A GPU rerun is not bit-identical and
 the comparison does not ask for it. Both encoders aggregate messages with

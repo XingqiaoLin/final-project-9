@@ -115,8 +115,10 @@ meet in DrugBAN's bilinear attention layer and MLP decoder, unmodified.</p>
 we ran both. <em>Trivial</em> (CPU, seconds): the training prevalence for every pair; logistic regression on the
 drug's 1024-bit Morgan fingerprint alone; and the same plus amino-acid composition. <em>Strong</em>: a 2D DrugBAN reimplementation (molecular GCN over the covalent
 bond graph plus a 1-D CNN over sequence), widened to 1,649,040 parameters against E3DTI's 1,646,686,
-a gap of 0.14%, pinned by a test that fails above 2%. Without matched capacity, a win for E3DTI could
-just mean it was the bigger model. It is a reimplementation inside our pipeline rather than the official DrugBAN
+a gap of 0.14%, pinned by a test that fails above 2%. On parameters that actually take a gradient the
+baseline is the larger model, by 2.2%: E3DTI's EGNN returns node features and discards its updated
+coordinates, so each branch's final coordinate MLP (33,280 parameters) moves nothing. That direction does
+not flatter us. Without matched capacity, a win for E3DTI could just mean it was the bigger model. It is a reimplementation inside our pipeline rather than the official DrugBAN
 repository, a deliberate trade. The six protocol items that must match for a comparison to mean anything
 (split membership, seeds, early-stopping rule, threshold, metric implementation, duplicate handling) are
 identical by construction, at the cost of comparability with <em>published</em> numbers, which we
@@ -206,9 +208,10 @@ deviation of 0.0193, and the sign is not stable: shuffled wins seed 1 (−0.004)
 
 <div class="callout">
 <p class="tight"><strong>The supportable conclusion is therefore split, and only one half is the one we expected:
-the 3D-aware architecture generalises better out-of-domain than a capacity-matched 2D model, but the predicted
-coordinates cannot be shown to contribute anything.</strong> Destroying which atom sits where, every forward
-pass, does not measurably hurt the model.</p>
+the 3D-aware architecture generalises better out-of-domain than a capacity-matched 2D model, but no
+contribution can be shown for the predicted coordinate values themselves, beyond the contact graph they
+were used to build.</strong> Destroying which atom sits where, every forward pass, does not measurably hurt
+the model.</p>
 </div>
 
 <p>Without the shuffle control, the honest-looking report from this same data would have been "predicted 3D
@@ -248,10 +251,13 @@ excellent.</p>
 <p><strong>Ten epochs, not 50,</strong> to fit the compute budget; every arm got the same budget, so the
 comparison is fair, but none converged and the ordering could change with longer training.
 <strong>Three seeds.</strong> Enough for the +0.046 gap, not enough to resolve +0.013.
-<strong>Protein contact topology survives the shuffle:</strong> the k-NN edges are built once from true
-coordinates and not rebuilt, so for the protein branch the precise claim is that continuous geometry
-<em>beyond the contact graph</em> contributes nothing; the drug graph is fully connected, so the drug side is a
-clean test. Rebuilding protein edges from shuffled coordinates is the run that would close that gap.
+<strong>The shuffle is a partial control on the protein side,</strong> which is why the conclusion above is
+worded narrowly. The k-NN edges are built once from the true coordinates and never rebuilt, so the shuffled
+arm still sees the fold: across 393 structures the surviving edges name 99.97% of long-range C&alpha; contacts
+under 8&nbsp;&Aring; (worst protein 95.0%), and 31.7% of those edges join residues more than 16 apart in
+sequence, which no sequence model could place. The drug graph is fully connected, so the drug side is a clean
+test. <code>--scramble-protein-graph</code> permutes the coordinates <em>before</em> the edges are chosen,
+dropping contact recovery to 4.7%; that run is what would widen the claim.
 <strong>One dataset.</strong> BioSNAP cluster only; the 72-run matrix is roughly 180 GPU-hours, from our
 measured 12.8 ms per training-pair-epoch. The talk's 277 was a pre-run estimate our timings do not support.
 <strong>Not comparable with published DrugBAN.</strong> Our baseline is a reimplementation, by design.
@@ -303,7 +309,7 @@ query against that store rather than a number typed into prose.</p>
 training and writes into every <code>results.json</code>, and <code>--clean-splits</code> refuses to proceed if
 leakage survives cleaning.</p>
 
-<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 70
+<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 78
 unit tests, written as correctness gates rather than coverage: E(3)-invariance and batch-independence are
 asserted numerically, and the parameter-matching test fails if the architectures drift more than 2% apart.
 <code>test_split_stability.py</code> exists because of the validation-carve-out bug in Section 4.
@@ -327,7 +333,7 @@ is what let us separate a +0.046 effect we trust from a +0.013 one we do not.
 passed the deletion test for this question, and an unchecked LLM would have added surface without evidence.</p>
 
 <p><strong>Reproducing this document.</strong> <code>uv sync --frozen</code>, then
-<code>bash reproduce.sh</code>: builds the store from the pinned revision, runs the 70 tests, recomputes the
+<code>bash reproduce.sh</code>: builds the store from the pinned revision, runs the 78 tests, recomputes the
 trivial baselines and the identity audit, and regenerates <code>report/numbers.json</code> and both figures.
 Twenty CPU-minutes, no GPU, no API key, byte-identical on a second run.</p>
 

@@ -89,6 +89,17 @@ def parse_args():
         "reproducible; see e3dti.model.MaskedBatchNorm1d.",
     )
     parser.add_argument(
+        "--scramble-protein-graph",
+        action="store_true",
+        help="build the protein's k-NN edges from permuted coordinates, so the "
+        "contact map goes too. --ablation shuffled_coords alone permutes "
+        "coordinates after the edges were chosen, leaving a topology that names "
+        "99.97%% of long-range contacts; adding this makes the protein side a "
+        "complete geometry control at the same capacity and edge count. The "
+        "run the report names as the one that would close that gap is "
+        "--ablation shuffled_coords --scramble-protein-graph.",
+    )
+    parser.add_argument(
         "--arch",
         choices=ARCHITECTURES,
         default="e3dti",
@@ -230,6 +241,8 @@ def run_arm_name(config):
         name += "_chiral"
     if config.get("masked_protein_norm"):
         name += "_maskednorm"
+    if config.get("scramble_protein_graph"):
+        name += "_scrambledgraph"
     return name
 
 
@@ -353,9 +366,14 @@ def prepare_data(args):
     # the shuffled_* ablations do keep it, and randomise the coordinates inside
     # the model instead.
     protein_uses_geometry = E3DTI.ABLATIONS[args.ablation][1]
+    # Keyed to the protein id, so the permutation is the same in every run and
+    # for every seed: the edge set is part of the input, not part of the model.
+    scramble = getattr(args, "scramble_protein_graph", False)
     protein_graphs = {
         protein_id: protein_graph(
-            *structures[protein_id], geometry_neighbors=protein_uses_geometry
+            *structures[protein_id],
+            geometry_neighbors=protein_uses_geometry,
+            scramble_seed=int(protein_id[:8], 16) if scramble else None,
         )
         for protein_id in combined["pid"].unique()
     }
@@ -409,6 +427,19 @@ def main():
     args = parse_args()
     if args.split not in VALID_SPLITS[args.dataset]:
         raise ValueError(f"{args.dataset} supports {VALID_SPLITS[args.dataset]}, not {args.split!r}")
+    if args.scramble_protein_graph:
+        if args.arch != "e3dti":
+            raise ValueError(
+                "--scramble-protein-graph rebuilds the E3DTI protein branch's "
+                f"spatial k-NN; --arch {args.arch} has no spatial graph to "
+                "rebuild"
+            )
+        if not E3DTI.ABLATIONS[args.ablation][1]:
+            raise ValueError(
+                f"--ablation {args.ablation} already switches the protein "
+                "geometry pathway off, so permuting the coordinates its edges "
+                "were built from changes nothing that reaches the model"
+            )
     seed_everything(args.seed, deterministic=args.deterministic)
     device = choose_device(args.device)
     # The cleaned and shipped versions of a split are different experiments and

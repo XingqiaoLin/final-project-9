@@ -14,7 +14,7 @@ that discussion, kept so it does not live only on GitHub.
 | Regeneration | `uv sync --frozen && bash reproduce.sh`, about 20 CPU-minutes, no GPU and no API key |
 | Full regeneration | `bash reproduce.sh --with-training` also retrains the three deep arms and compares them with the committed figures (GPU, ~135 T4-minutes) |
 | Verification | unzipped into an empty directory with the venv and every generated file deleted; `numbers.json`, `trivial_baseline.json`, `protein_identity.json` and both figures come back byte-identical |
-| Tests | 70, all passing |
+| Tests | 78, all passing |
 | Zip | 147 MB against a 500 MB limit, no secrets, `data/raw` and `data/clean` included |
 | Canvas | team agreement, proposal and status check confirmed submitted |
 
@@ -90,6 +90,44 @@ and the handicap fell on the arm that lost condition (i). The document reports
 
 If nobody runs it the document is still correct, because it states the
 limitation and the bound.
+
+**A second experiment, worth about an hour, and the more interesting of the
+two.** `notebooks/colab_scrambled_graph.ipynb`, same single click. It runs
+`--ablation shuffled_coords --scramble-protein-graph`, three seeds.
+
+Why it matters: the deciding arm of the whole report is the shuffled one, and
+on the protein side it is only a partial control. The spatial k-NN edges are
+built once from the true coordinates in `e3dti.data.protein_graph` and are
+never rebuilt, and each edge keeps its true sequence separation, so the
+shuffled model still sees the fold. That is now measured rather than asserted:
+`scripts/control_strength_audit.py` finds the surviving edges still name 99.97%
+of long-range Ca contacts, worst protein 95.0%, over 393 structures, and that
+31.7% of those edges join residues more than 16 apart in sequence. Essentially
+the whole contact map survives.
+
+So §5 of the document says only that the coordinate *values* add nothing beyond
+the contact graph they were used to build. The new flag permutes the
+coordinates before the edges are chosen, which drops contact recovery to 4.7%
+at identical node count, edge count and parameter count. Running it decides
+between two quite different sentences:
+
+- if the scrambled-graph arm falls well below the shuffled arm, predicted
+  structure *does* help on unseen targets, through the fold rather than through
+  coordinate values, which is a better result than the document now claims and
+  the one that fits predicted structures;
+- if it stays level, protein geometry contributes nothing at any resolution and
+  the negative half of the conclusion gets stronger.
+
+The notebook's last cell states which happened. Either way the document as it
+stands is correct; this widens what it is entitled to say.
+
+**A capacity detail worth knowing.** `EGNN.forward` returns node features and
+discards the updated coordinates, so each branch's final coordinate MLP, 33,280
+parameters or 2.02% of E3DTI, takes no gradient. The capacity match therefore
+holds at 0.14% on nominal parameters and 2.2% on parameters that can move, with
+the baseline the larger model on the second count. That is the direction that
+does not flatter us, so the document states both. A test pins it, by taking a
+gradient rather than by reading the source.
 
 **Two reviews, neither blocking.** The contributions paragraph is the last
 paragraph of the document, written from the task table in `README.md`; correct

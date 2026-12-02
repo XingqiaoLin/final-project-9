@@ -116,9 +116,37 @@ def drug_graph(molecule):
     }
 
 
-def protein_graph(sequence, xyz, plddt, geometry_neighbors=True):
+def protein_graph(sequence, xyz, plddt, geometry_neighbors=True, scramble_seed=None):
+    """One protein's residue graph.
+
+    `scramble_seed` permutes the coordinates *before* the k-NN edges are built,
+    which is the difference between a partial and a complete geometry control.
+
+    The in-model control (shuffle_positions_within_graphs) permutes coordinates
+    after this function has already chosen the edges, so the edge set still
+    names which residues are close in space, and `eattr` still carries each
+    edge's true sequence separation. That is not a small residue of geometry:
+    the retained edges name 99.97% of all long-range Ca contacts under 8 A
+    (scripts/control_strength_audit.py). Permuting here instead removes the
+    contact map as well, while keeping the node count, the edge count and every
+    tensor shape identical, so capacity stays matched.
+
+    The permutation is keyed to the protein, not to the training seed: which
+    edges a protein has is part of the input, and docs/experiment_protocol.md
+    requires the input to be identical across seeds so that seed spread
+    measures model variance alone.
+    """
     position = torch.tensor(xyz, dtype=torch.float32)
     position = position - position.mean(0)
+    if scramble_seed is not None:
+        if not geometry_neighbors:
+            raise ValueError(
+                "scramble_seed permutes coordinates before the spatial k-NN is "
+                "built, and geometry_neighbors=False builds no spatial k-NN; "
+                "the combination has no meaning"
+            )
+        order = np.random.default_rng(scramble_seed).permutation(len(position))
+        position = position[torch.from_numpy(order)]
     n_nodes = len(position)
     neighbors = min(K_NEIGHBORS, n_nodes - 1)
     if geometry_neighbors:

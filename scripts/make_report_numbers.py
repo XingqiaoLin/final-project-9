@@ -164,6 +164,34 @@ def identity_table():
     return json.loads(path.read_text())
 
 
+def control_strength_table():
+    """How much the geometry controls remove, loaded from its own script.
+
+    Separate for the same reason as identity_table: it reads every structure in
+    the pinned release and the rest of this module is SQL. reproduce.sh runs it
+    before this one.
+    """
+    path = ROOT / "results/control_strength.json"
+    if not path.exists():
+        raise SystemExit(
+            f"{path} is missing; run scripts/control_strength_audit.py first "
+            "(reproduce.sh does this in step 4)"
+        )
+    report = json.loads(path.read_text())
+    # The document reads a failed condition (ii) narrowly because of this
+    # number. If a change to the graph ever made the in-model shuffle a
+    # complete control, the narrow reading would be wrong, so refuse rather
+    # than publish a stale qualification.
+    kept = report["contacts_named_under_shuffle"]["mean"]
+    if kept < 0.5:
+        raise SystemExit(
+            f"the in-model shuffle now leaves only {100 * kept:.1f}% of "
+            "long-range contacts in the graph; the document's limitation "
+            "paragraph describes a partial control and would need rewriting"
+        )
+    return report
+
+
 def full_matrix_cost(con, runs):
     """What the 72-run matrix would have cost, derived rather than asserted.
 
@@ -354,6 +382,7 @@ def main():
         "summary": summary.to_dict("records"),
         "trivial_baselines": trivial,
         "protein_identity": identity_table(),
+        "control_strength": control_strength_table(),
         "trivial_baseline_pairs": trivial_raw["n_pairs"],
         "overlap": overlap.to_dict("records"),
         "integrity": integrity.to_dict("records"),
