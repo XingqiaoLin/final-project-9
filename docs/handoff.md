@@ -14,7 +14,7 @@ that discussion, kept so it does not live only on GitHub.
 | Regeneration | `uv sync --frozen && bash reproduce.sh`, about 20 CPU-minutes, no GPU and no API key |
 | Full regeneration | `bash reproduce.sh --with-training` also retrains the three deep arms and compares them with the committed figures (GPU, ~135 T4-minutes) |
 | Verification | unzipped into an empty directory with the venv and every generated file deleted; `numbers.json`, `trivial_baseline.json`, `protein_identity.json` and both figures come back byte-identical |
-| Tests | 58, all passing |
+| Tests | 70, all passing |
 | Zip | 147 MB against a 500 MB limit, no secrets, `data/raw` and `data/clean` included |
 | Canvas | team agreement, proposal and status check confirmed submitted |
 

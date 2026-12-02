@@ -54,7 +54,7 @@ bash reproduce.sh --with-training  # the deep arms too (GPU, ~135 T4-minutes)
 | Step | What it does |
 |---|---|
 | data store | Downloads `Xingqiao-2002/DTI` **pinned to revision `498c529b`** and builds `data/clean/dti.duckdb` plus Parquet tables |
-| tests | 58 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm |
+| tests | 70 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm, the document's own numbers against `numbers.json` |
 | trivial baselines | Retrains all three from scratch here (prevalence, Morgan fingerprint, fingerprint + AA composition) |
 | sequence identity | Aligns every test protein against its split's train and validation proteins (`scripts/protein_identity_audit.py`) |
 | report numbers | Recomputes every table, paired difference and figure in `report/report.pdf` |
