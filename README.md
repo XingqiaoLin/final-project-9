@@ -54,7 +54,7 @@ bash reproduce.sh --with-training  # the deep arms too (GPU, ~135 T4-minutes)
 | Step | What it does |
 |---|---|
 | data store | Downloads `Xingqiao-2002/DTI` **pinned to revision `498c529b`** and builds `data/clean/dti.duckdb` plus Parquet tables |
-| tests | 78 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm, the document's own numbers against `numbers.json`, how much geometry each control actually removes, effective versus nominal capacity |
+| tests | 85 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm, the document's own numbers against `numbers.json`, how much geometry each control actually removes, effective versus nominal capacity, the clustered bootstrap against predictions whose answer is known |
 | trivial baselines | Retrains all three from scratch here (prevalence, Morgan fingerprint, fingerprint + AA composition) |
 | sequence identity | Aligns every test protein against its split's train and validation proteins (`scripts/protein_identity_audit.py`) |
 | control strength | Measures how much geometry each control actually removes, and which parameters take no gradient (`scripts/control_strength_audit.py`) |
@@ -110,6 +110,18 @@ about an hour on a free T4 and prints what the outcome means for the document:
 |---|---|
 | `notebooks/colab_masked_norm.ipynb` | Is the +0.046 over the 2D baseline a measurement or, as the document currently says, an upper bound? |
 | `notebooks/colab_scrambled_graph.ipynb` | `--ablation shuffled_coords --scramble-protein-graph`. The in-model shuffle leaves the protein contact map intact, so the document's negative half is worded narrowly; this decides how widely it can be stated. |
+
+Any run trained from the current code also writes `predictions.csv`, per pair,
+which the nine committed runs do not have. With it:
+
+```bash
+python scripts/bootstrap_ci.py --runs runs-retrained
+```
+
+gives a protein-clustered 95% interval for each arm's test AUROC and for the
+paired difference against the 2D baseline. Rows sharing a protein are not
+independent, so resampling rows would understate the interval; this resamples
+whole proteins. It is the question seed spread does not answer.
 
 **On what "reproducible" can mean here.** A GPU rerun is not bit-identical and
 the comparison does not ask for it. Both encoders aggregate messages with

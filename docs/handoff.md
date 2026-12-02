@@ -14,7 +14,7 @@ that discussion, kept so it does not live only on GitHub.
 | Regeneration | `uv sync --frozen && bash reproduce.sh`, about 20 CPU-minutes, no GPU and no API key |
 | Full regeneration | `bash reproduce.sh --with-training` also retrains the three deep arms and compares them with the committed figures (GPU, ~135 T4-minutes) |
 | Verification | unzipped into an empty directory with the venv and every generated file deleted; `numbers.json`, `trivial_baseline.json`, `protein_identity.json` and both figures come back byte-identical |
-| Tests | 78, all passing |
+| Tests | 85, all passing |
 | Zip | 147 MB against a 500 MB limit, no secrets, `data/raw` and `data/clean` included |
 | Canvas | team agreement, proposal and status check confirmed submitted |
 
@@ -128,6 +128,17 @@ holds at 0.14% on nominal parameters and 2.2% on parameters that can move, with
 the baseline the larger model on the second count. That is the direction that
 does not flatter us, so the document states both. A test pins it, by taking a
 gradient rather than by reading the source.
+
+**Per-pair predictions, now written by every run.** The nine committed runs
+store only aggregate metrics, so nobody can put an interval on a reported
+AUROC, break it down by protein, or check calibration without retraining on a
+GPU. The trainer now writes `predictions.csv` beside `results.json`, and
+`scripts/bootstrap_ci.py` turns it into a protein-clustered 95% interval for
+each arm and for the paired difference against the baseline. Rows sharing a
+protein are not independent, so resampling rows would understate it. Both
+notebooks above produce runs it can read, which means either of them also buys
+us an interval on that arm. The script is tested against predictions whose
+answer is known, since the committed runs cannot exercise it.
 
 **Two reviews, neither blocking.** The contributions paragraph is the last
 paragraph of the document, written from the task table in `README.md`; correct

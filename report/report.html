@@ -250,7 +250,10 @@ excellent.</p>
 
 <p><strong>Ten epochs, not 50,</strong> to fit the compute budget; every arm got the same budget, so the
 comparison is fair, but none converged and the ordering could change with longer training.
-<strong>Three seeds.</strong> Enough for the +0.046 gap, not enough to resolve +0.013.
+<strong>Three seeds.</strong> Enough for the +0.046 gap, not enough to resolve +0.013. Seed spread also
+answers only "would a rerun land here", not "would another sample of proteins"; the trainer now writes
+per-pair predictions and <code>scripts/bootstrap_ci.py</code> puts a protein-clustered interval on any arm
+trained from the current code, but the nine committed runs predate it.
 <strong>The shuffle is a partial control on the protein side,</strong> which is why the conclusion above is
 worded narrowly. The k-NN edges are built once from the true coordinates and never rebuilt, so the shuffled
 arm still sees the fold: across 393 structures the surviving edges name 99.97% of long-range C&alpha; contacts
@@ -309,7 +312,7 @@ query against that store rather than a number typed into prose.</p>
 training and writes into every <code>results.json</code>, and <code>--clean-splits</code> refuses to proceed if
 leakage survives cleaning.</p>
 
-<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 78
+<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 85
 unit tests, written as correctness gates rather than coverage: E(3)-invariance and batch-independence are
 asserted numerically, and the parameter-matching test fails if the architectures drift more than 2% apart.
 <code>test_split_stability.py</code> exists because of the validation-carve-out bug in Section 4.
@@ -333,7 +336,7 @@ is what let us separate a +0.046 effect we trust from a +0.013 one we do not.
 passed the deletion test for this question, and an unchecked LLM would have added surface without evidence.</p>
 
 <p><strong>Reproducing this document.</strong> <code>uv sync --frozen</code>, then
-<code>bash reproduce.sh</code>: builds the store from the pinned revision, runs the 78 tests, recomputes the
+<code>bash reproduce.sh</code>: builds the store from the pinned revision, runs the 85 tests, recomputes the
 trivial baselines and the identity audit, and regenerates <code>report/numbers.json</code> and both figures.
 Twenty CPU-minutes, no GPU, no API key, byte-identical on a second run.</p>
 

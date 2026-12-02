@@ -588,6 +588,41 @@ def main():
         precision=tp / max(tp + fp, 1),
         f1=2 * tp / max(2 * tp + fp + fn, 1),
     )
+    # Per-pair predictions, which the aggregate metrics cannot substitute for.
+    # Without them nobody can put an interval on a reported AUROC, break it
+    # down by protein, or check calibration, and recovering them means
+    # retraining on a GPU. They are a few hundred kilobytes.
+    #
+    # The validation and test loaders do not shuffle and do not drop a partial
+    # batch, so row order is frame order; the assertion is there because that
+    # is a property of make_loaders rather than of anything local, and a future
+    # change to it would silently mislabel every row.
+    predictions = []
+    for name, labels, probabilities in (
+        ("val", val_y, val_p),
+        ("test", test_y, test_p),
+    ):
+        frame = frames[name]
+        if len(frame) != len(labels):
+            raise RuntimeError(
+                f"{name}: {len(labels)} predictions for {len(frame)} rows; "
+                "the loader must not shuffle or drop rows for these to line up"
+            )
+        predictions.append(
+            pd.DataFrame(
+                {
+                    "split": name,
+                    "did": frame["did"].to_numpy(),
+                    "pid": frame["pid"].to_numpy(),
+                    "y": labels,
+                    "p": probabilities,
+                }
+            )
+        )
+    pd.concat(predictions, ignore_index=True).to_csv(
+        output / "predictions.csv", index=False
+    )
+
     result = {
         "config": vars(args),
         "device": str(device),
