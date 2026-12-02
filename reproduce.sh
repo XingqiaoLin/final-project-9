@@ -38,6 +38,9 @@ echo "== 4/$TOTAL  baselines, sequence-identity audit, then numbers and figures"
 uv run python scripts/trivial_baseline.py
 uv run python scripts/protein_identity_audit.py
 uv run python scripts/make_report_numbers.py
+# Again, now that numbers.json exists: this module compares the document with
+# it, and step 3 can only skip it when a clean-room run has deleted the file.
+uv run python -m unittest tests.test_report_matches_numbers
 
 echo "== 5/$TOTAL  is the training code reproducible? (trains twice on CPU, ~1 min)"
 uv run python scripts/verify_training_determinism.py --seeds 1 2

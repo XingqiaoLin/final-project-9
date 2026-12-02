@@ -24,9 +24,23 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def load():
+    """The document and the file its numbers come from.
+
+    Both are committed, so a fresh checkout has them and this test runs. A
+    clean-room reproduction deletes the generated outputs on purpose and then
+    runs the suite before regenerating them, so numbers.json is legitimately
+    absent at that moment. Skipping is right there, and silently passing is
+    not: reproduce.sh runs this module again after step 4, when the file it
+    compares against exists.
+    """
+    numbers_path = ROOT / "report/numbers.json"
+    if not numbers_path.exists():
+        raise unittest.SkipTest(
+            f"{numbers_path.relative_to(ROOT)} has not been generated yet; "
+            "reproduce.sh re-runs this module after step 4"
+        )
     html = (ROOT / "report/report.html").read_text()
-    numbers = json.loads((ROOT / "report/numbers.json").read_text())
-    return html, numbers
+    return html, json.loads(numbers_path.read_text())
 
 
 def text_of(html):

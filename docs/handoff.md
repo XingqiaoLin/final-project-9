@@ -54,6 +54,19 @@ On CPU that order is fixed and runs are exact. `--deterministic` asks torch for
 order-independent kernels and fails rather than falling back, and is off by
 default because the committed runs were made without it.
 
+**The document checks itself.** `report/numbers.json` is generated;
+`report/report.html` is typed by hand; nothing connected the two, which is how
+the prevalence row came to carry its neighbour's AUPRC while the generated file
+said otherwise all along. `tests/test_report_matches_numbers.py` now reads the
+rendered document and checks every mean and standard deviation in the results
+table, all three trivial rows, both prespecified conditions and their per-seed
+differences, the split sizes, the store's row counts, the collapse figure, the
+overlap shares, the identity audit's figures and medians, the stereocentre
+shares and the GPU minutes. Confirmed against the real bug: putting 0.526 back
+fails the suite. It also derives the test count from the suite and compares it
+with the two places the document states it, because that had gone stale twice,
+and checks every figure the document references exists.
+
 Also checked for the "no secrets" half: no `.env`, no keys, no tokens. The only
 matches for a secrets scan are the phrases "no API key" and "no secrets" in our
 own prose.
