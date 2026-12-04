@@ -43,7 +43,8 @@ class ArmNameTests(unittest.TestCase):
             config(arch="e3dti", ablation=a)
             for a in ("full", "no_drug_3d", "no_protein_3d", "no_3d",
                       "shuffled_coords", "shuffled_drug_coords",
-                      "shuffled_protein_coords")
+                      "shuffled_protein_coords", "shuffled_topology",
+                      "shuffled_protein_topology")
         ] + [
             config(arch="drugban"),
             config(arch="drugban_matched"),

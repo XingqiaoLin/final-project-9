@@ -1,0 +1,62 @@
+{
+  "config": {
+    "dataset": "biosnap",
+    "split": "cluster",
+    "seed": 2,
+    "epochs": 50,
+    "batch": 32,
+    "lr": 0.0002,
+    "weight_decay": 0.0001,
+    "warmup_epochs": 1,
+    "patience": 10,
+    "dim": 128,
+    "drug_layers": 4,
+    "protein_layers": 4,
+    "workers": 0,
+    "device": "auto",
+    "ablation": "shuffled_coords",
+    "drug_chirality": false,
+    "deterministic": false,
+    "masked_protein_norm": false,
+    "arch": "e3dti",
+    "clean_splits": false,
+    "max_train_pairs": null,
+    "max_val_pairs": null,
+    "max_test_pairs": null,
+    "data_root": "/net/dali/home/mscbio/xil673/dti/HF",
+    "output_root": "/net/dali/home/mscbio/xil673/dti/e3dti_final/runs_planb",
+    "resume": true
+  },
+  "device": "cuda",
+  "gpu_name": "NVIDIA RTX PRO 4000 Blackwell SFF Edition",
+  "best_epoch": 43,
+  "n_pairs": {
+    "train": 8787,
+    "val": 977,
+    "test": 901
+  },
+  "split_audit": {
+    "within_train_duplicates": 1,
+    "train_val_overlap": 0,
+    "train_test_overlap": 0,
+    "val_test_overlap": 0
+  },
+  "cleaning": null,
+  "validation": {
+    "auroc": 0.9135555555555556,
+    "auprc": 0.9169405339827138,
+    "loss": 0.41519322991371155
+  },
+  "test": {
+    "auroc": 0.7230122595395774,
+    "auprc": 0.7432105835073342,
+    "loss": 0.9661513566970825,
+    "threshold": 0.46661683917045593,
+    "accuracy": 0.658157602663707,
+    "sensitivity": 0.45695364238410596,
+    "specificity": 0.8616071428571429,
+    "precision": 0.7695167286245354,
+    "f1": 0.5734072022160664
+  },
+  "elapsed_seconds": 2900.6596899032593
+}

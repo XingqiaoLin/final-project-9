@@ -1,0 +1,59 @@
+{
+  "train_source": "biosnap_cluster",
+  "arm": "drugban_matched_maskednorm",
+  "seed": 3,
+  "checkpoint_epoch": 19,
+  "metrics": {
+    "all": {
+      "n_pairs": 474,
+      "n_pos": 274,
+      "n_neg": 200,
+      "n_proteins": 189,
+      "auroc": 0.7436678832116788,
+      "auroc_ci95": [
+        0.6534304379025679,
+        0.8201430886419849
+      ],
+      "auprc": 0.8248084927756464,
+      "auprc_ci95": [
+        0.7512728680076985,
+        0.9059790320245942
+      ],
+      "valid_bootstraps": 2000
+    },
+    "matched_proteins": {
+      "n_pairs": 243,
+      "n_pos": 43,
+      "n_neg": 200,
+      "n_proteins": 25,
+      "auroc": 0.5243023255813953,
+      "auroc_ci95": [
+        0.42969038748137106,
+        0.6333554419336384
+      ],
+      "auprc": 0.22837494044650747,
+      "auprc_ci95": [
+        0.1687883865905518,
+        0.32981425235004735
+      ],
+      "valid_bootstraps": 2000
+    },
+    "ligand_novel": {
+      "n_pairs": 347,
+      "n_pos": 147,
+      "n_neg": 200,
+      "n_proteins": 92,
+      "auroc": 0.6397619047619048,
+      "auroc_ci95": [
+        0.5286659132830309,
+        0.7362086830852074
+      ],
+      "auprc": 0.596714137749736,
+      "auprc_ci95": [
+        0.4731542783360161,
+        0.7502651106910077
+      ],
+      "valid_bootstraps": 2000
+    }
+  }
+}

@@ -1,0 +1,43 @@
+dataset	split	arch	ablation	extra	seed	epochs
+biosnap	cluster	drugban_matched	full	--masked-protein-norm	1	50
+biosnap	cluster	drugban_matched	full	--masked-protein-norm	2	50
+biosnap	cluster	drugban_matched	full	--masked-protein-norm	3	50
+biosnap	cluster	drugban_matched	full	-	1	50
+biosnap	cluster	drugban_matched	full	-	2	50
+biosnap	cluster	drugban_matched	full	-	3	50
+biosnap	cluster	e3dti	full	-	1	50
+biosnap	cluster	e3dti	full	-	2	50
+biosnap	cluster	e3dti	full	-	3	50
+biosnap	cluster	e3dti	shuffled_coords	-	1	50
+biosnap	cluster	e3dti	shuffled_coords	-	2	50
+biosnap	cluster	e3dti	shuffled_coords	-	3	50
+biosnap	cluster	e3dti	shuffled_topology	-	1	50
+biosnap	cluster	e3dti	shuffled_topology	-	2	50
+biosnap	cluster	e3dti	shuffled_topology	-	3	50
+biosnap	cluster	e3dti	no_3d	-	1	50
+biosnap	cluster	e3dti	no_3d	-	2	50
+biosnap	cluster	e3dti	no_3d	-	3	50
+bindingdb	cluster	drugban_matched	full	--masked-protein-norm	1	50
+bindingdb	cluster	drugban_matched	full	--masked-protein-norm	2	50
+bindingdb	cluster	drugban_matched	full	--masked-protein-norm	3	50
+bindingdb	cluster	e3dti	full	-	1	50
+bindingdb	cluster	e3dti	full	-	2	50
+bindingdb	cluster	e3dti	full	-	3	50
+bindingdb	cluster	e3dti	shuffled_coords	-	1	50
+bindingdb	cluster	e3dti	shuffled_coords	-	2	50
+bindingdb	cluster	e3dti	shuffled_coords	-	3	50
+bindingdb	cluster	e3dti	shuffled_topology	-	1	50
+bindingdb	cluster	e3dti	shuffled_topology	-	2	50
+bindingdb	cluster	e3dti	shuffled_topology	-	3	50
+biosnap	random	drugban_matched	full	--masked-protein-norm	1	50
+biosnap	random	drugban_matched	full	--masked-protein-norm	2	50
+biosnap	random	drugban_matched	full	--masked-protein-norm	3	50
+biosnap	random	e3dti	full	-	1	50
+biosnap	random	e3dti	full	-	2	50
+biosnap	random	e3dti	full	-	3	50
+biosnap	cluster	e3dti	full	--drug-chirality	1	50
+biosnap	cluster	e3dti	full	--drug-chirality	2	50
+biosnap	cluster	e3dti	full	--drug-chirality	3	50
+biosnap	cluster	drugban_matched	full	--masked-protein-norm --drug-chirality	1	50
+biosnap	cluster	drugban_matched	full	--masked-protein-norm --drug-chirality	2	50
+biosnap	cluster	drugban_matched	full	--masked-protein-norm --drug-chirality	3	50

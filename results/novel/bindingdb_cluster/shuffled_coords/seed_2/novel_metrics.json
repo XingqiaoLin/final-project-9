@@ -1,0 +1,59 @@
+{
+  "train_source": "bindingdb_cluster",
+  "arm": "shuffled_coords",
+  "seed": 2,
+  "checkpoint_epoch": 44,
+  "metrics": {
+    "all": {
+      "n_pairs": 474,
+      "n_pos": 274,
+      "n_neg": 200,
+      "n_proteins": 189,
+      "auroc": 0.5897262773722628,
+      "auroc_ci95": [
+        0.4903909385160528,
+        0.6878254582247553
+      ],
+      "auprc": 0.7066408447336919,
+      "auprc_ci95": [
+        0.5699423582462846,
+        0.8402154389995775
+      ],
+      "valid_bootstraps": 2000
+    },
+    "matched_proteins": {
+      "n_pairs": 243,
+      "n_pos": 43,
+      "n_neg": 200,
+      "n_proteins": 25,
+      "auroc": 0.44127906976744186,
+      "auroc_ci95": [
+        0.3313827812774611,
+        0.5809455000442908
+      ],
+      "auprc": 0.20626004598485834,
+      "auprc_ci95": [
+        0.13686593279826592,
+        0.310622510728077
+      ],
+      "valid_bootstraps": 2000
+    },
+    "ligand_novel": {
+      "n_pairs": 347,
+      "n_pos": 147,
+      "n_neg": 200,
+      "n_proteins": 92,
+      "auroc": 0.5854421768707483,
+      "auroc_ci95": [
+        0.4384997558345372,
+        0.7172074070097779
+      ],
+      "auprc": 0.5899367774595732,
+      "auprc_ci95": [
+        0.3953409669891433,
+        0.7899340685129819
+      ],
+      "valid_bootstraps": 2000
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "train_source": "biosnap_cluster",
+  "arm": "full_chiral",
+  "seed": 3,
+  "checkpoint_epoch": 30,
+  "metrics": {
+    "all": {
+      "n_pairs": 474,
+      "n_pos": 274,
+      "n_neg": 200,
+      "n_proteins": 189,
+      "auroc": 0.7391788321167883,
+      "auroc_ci95": [
+        0.6404738792647461,
+        0.8272379199291022
+      ],
+      "auprc": 0.8141385687030357,
+      "auprc_ci95": [
+        0.7278343954914768,
+        0.8999093582862806
+      ],
+      "valid_bootstraps": 2000
+    },
+    "matched_proteins": {
+      "n_pairs": 243,
+      "n_pos": 43,
+      "n_neg": 200,
+      "n_proteins": 25,
+      "auroc": 0.5924418604651163,
+      "auroc_ci95": [
+        0.4610017219026011,
+        0.70426216567254
+      ],
+      "auprc": 0.2917621173382786,
+      "auprc_ci95": [
+        0.185731065062285,
+        0.4456488790283878
+      ],
+      "valid_bootstraps": 2000
+    },
+    "ligand_novel": {
+      "n_pairs": 347,
+      "n_pos": 147,
+      "n_neg": 200,
+      "n_proteins": 92,
+      "auroc": 0.6809863945578231,
+      "auroc_ci95": [
+        0.5579551708015426,
+        0.7883240502313775
+      ],
+      "auprc": 0.6562697232027166,
+      "auprc_ci95": [
+        0.5392345858891738,
+        0.7941000326885257
+      ],
+      "valid_bootstraps": 2000
+    }
+  }
+}

@@ -332,7 +332,7 @@ run and writes into its <code>results.json</code>, and
 <code>--clean-splits</code> refuses to start if leakage survives cleaning, so a bad split stops the job instead
 of turning up later in a table.</p>
 
-<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 109
+<p><strong>Version control and review.</strong> The work is a pull request against the team repository with 110
 unit tests. They are correctness gates: E(3)-invariance and batch-independence are asserted numerically, and
 the parameter-matching test fails if the architectures drift more than 2% apart.
 <code>test_split_stability.py</code> exists because of the validation-carve-out bug in Section 4. We found it, and two
@@ -353,7 +353,7 @@ none. An extraction pipeline would not have passed the deletion test we applied 
 could not check would have added surface without evidence.</p>
 
 <p><strong>Reproducing this document.</strong> <code>uv sync --frozen</code>, then
-<code>bash reproduce.sh</code>. It builds the store from the pinned revision, runs the 109 tests, recomputes
+<code>bash reproduce.sh</code>. It builds the store from the pinned revision, runs the 110 tests, recomputes
 the trivial baselines and every audit, and regenerates <code>report/numbers.json</code> and both figures.
 Twenty CPU-minutes, no GPU, no API key, and byte-identical on a second run. The deep arms cost 135
 T4-minutes, so that path reads their committed artifacts. A committed artifact only shows a number was produced once, so

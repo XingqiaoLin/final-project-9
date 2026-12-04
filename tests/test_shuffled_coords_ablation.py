@@ -13,7 +13,13 @@ import unittest
 
 import torch
 
-from e3dti.model import E3DTI, collate_graphs, shuffle_positions_within_graphs
+from e3dti.model import (
+    E3DTI,
+    SEP_BINS,
+    collate_graphs,
+    shuffle_positions_and_topology_within_graphs,
+    shuffle_positions_within_graphs,
+)
 from e3dti.testing import synthetic_drug, synthetic_protein
 
 
@@ -52,6 +58,59 @@ class ShufflePermutationTests(unittest.TestCase):
             shuffle_positions_within_graphs(pos, batch), pos
         )
 
+    def test_topology_shuffle_matches_bruteforce_knn_rebuild(self):
+        """Rebuilding k-NN edges via inv_order must be mathematically identical
+        to running cdist + topk on the permuted coordinates, with recomputed
+        sequence separations and strictly intra-graph edges."""
+        p1, p2 = synthetic_protein(22, seed=11), synthetic_protein(27, seed=13)
+        batched = collate_graphs([p1, p2])
+        torch.manual_seed(42)
+
+        pos_new, edge_new, eattr_new = (
+            shuffle_positions_and_topology_within_graphs(
+                batched["pos"],
+                batched["edge"],
+                batched["idx"],
+                batched["batch"],
+            )
+        )
+
+        # Every edge must stay inside its own graph.
+        self.assertTrue(
+            bool((batched["batch"][edge_new[0]] == batched["batch"][edge_new[1]]).all()),
+            "topology shuffle created a cross-graph edge",
+        )
+
+        # Check edge-set equality against brute-force cdist on each graph.
+        k = 16
+        sep_bins = torch.tensor(SEP_BINS)
+        for gid in (0, 1):
+            mask = batched["batch"] == gid
+            nodes = mask.nonzero(as_tuple=True)[0]
+            offset = int(nodes[0])
+            local_pos = pos_new[nodes]
+            pairwise = torch.cdist(local_pos, local_pos)
+            nearest = pairwise.topk(k + 1, largest=False).indices[:, 1:]
+            expected_dst = torch.arange(len(nodes)).repeat_interleave(k) + offset
+            expected_src = nearest.reshape(-1) + offset
+            expected_edges = set(zip(expected_src.tolist(), expected_dst.tolist()))
+
+            edge_mask = batched["batch"][edge_new[1]] == gid
+            actual_edges = set(
+                zip(
+                    edge_new[0][edge_mask].tolist(),
+                    edge_new[1][edge_mask].tolist(),
+                )
+            )
+            self.assertEqual(actual_edges, expected_edges)
+
+        # Recomputed sequence separations must match |idx[src] - idx[dst]|.
+        expected_eattr = torch.bucketize(
+            (batched["idx"][edge_new[0]] - batched["idx"][edge_new[1]]).abs(),
+            sep_bins,
+        )
+        torch.testing.assert_close(eattr_new, expected_eattr)
+
 
 class ShuffledAblationTests(unittest.TestCase):
     def setUp(self):
@@ -87,33 +146,36 @@ class ShuffledAblationTests(unittest.TestCase):
         shapes differ, a score gap is confounded with model size and the
         ablation cannot support the claim we want to make from it."""
         full = dict(self.build("full").named_parameters())
-        shuffled = dict(self.build("shuffled_coords").named_parameters())
-
-        self.assertEqual(full.keys(), shuffled.keys())
-        for name, parameter in full.items():
-            self.assertEqual(
-                parameter.shape,
-                shuffled[name].shape,
-                f"{name} changed shape under the ablation",
-            )
-            torch.testing.assert_close(parameter, shuffled[name])
+        for ablation in ("shuffled_coords", "shuffled_topology"):
+            with self.subTest(ablation=ablation):
+                shuffled = dict(self.build(ablation).named_parameters())
+                self.assertEqual(full.keys(), shuffled.keys())
+                for name, parameter in full.items():
+                    self.assertEqual(
+                        parameter.shape,
+                        shuffled[name].shape,
+                        f"{name} changed shape under {ablation}",
+                    )
+                    torch.testing.assert_close(parameter, shuffled[name])
 
     def test_shuffling_changes_both_branch_embeddings(self):
         """Without this, a silently disconnected shuffle would look like the
         strongest possible result -- geometry provably irrelevant -- while
         actually measuring nothing."""
-        model = self.build("shuffled_coords")
-        drug_first, protein_first = self.encode(model, seed=1)
-        drug_second, protein_second = self.encode(model, seed=2)
+        for ablation in ("shuffled_coords", "shuffled_topology"):
+            with self.subTest(ablation=ablation):
+                model = self.build(ablation)
+                drug_first, protein_first = self.encode(model, seed=1)
+                drug_second, protein_second = self.encode(model, seed=2)
 
-        self.assertFalse(
-            torch.allclose(drug_first, drug_second, atol=1e-6),
-            "the shuffle is not reaching the drug encoder",
-        )
-        self.assertFalse(
-            torch.allclose(protein_first, protein_second, atol=1e-6),
-            "the shuffle is not reaching the protein encoder",
-        )
+                self.assertFalse(
+                    torch.allclose(drug_first, drug_second, atol=1e-6),
+                    f"{ablation} is not reaching the drug encoder",
+                )
+                self.assertFalse(
+                    torch.allclose(protein_first, protein_second, atol=1e-6),
+                    f"{ablation} is not reaching the protein encoder",
+                )
 
     def test_full_model_is_unaffected_by_the_new_code_path(self):
         """The shuffle must be inert for every other ablation, or it would

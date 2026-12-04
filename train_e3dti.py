@@ -129,6 +129,12 @@ def parse_args():
     parser.add_argument("--max-train-pairs", type=int)
     parser.add_argument("--max-val-pairs", type=int)
     parser.add_argument("--max-test-pairs", type=int)
+    parser.add_argument(
+        "--data-root",
+        default=None,
+        help="optional local directory containing main/ (skips Hugging Face "
+        "download; useful on offline compute nodes)",
+    )
     parser.add_argument("--output-root", default="runs")
     parser.add_argument(
         "--resume",
@@ -325,16 +331,23 @@ def stratified_cap(frame, maximum, seed):
     return selected.reset_index(drop=True)
 
 
+DATASET_REVISION = "498c529b226f0229c5d54c06b07f1cade64e4a45"
+
+
 def prepare_data(args):
-    root = snapshot_download(
-        "Xingqiao-2002/DTI",
-        repo_type="dataset",
-        allow_patterns=[
-            f"main/{args.dataset}/{args.split}/*",
-            "main/drug_sdf/drug_conformers.sdf.gz",
-            "main/protein_af3/protein_ca.npz",
-        ],
-    )
+    if getattr(args, "data_root", None):
+        root = args.data_root
+    else:
+        root = snapshot_download(
+            "Xingqiao-2002/DTI",
+            repo_type="dataset",
+            revision=DATASET_REVISION,
+            allow_patterns=[
+                f"main/{args.dataset}/{args.split}/*",
+                "main/drug_sdf/drug_conformers.sdf.gz",
+                "main/protein_af3/protein_ca.npz",
+            ],
+        )
     frames = read_splits(
         root,
         args.dataset,
@@ -646,9 +659,11 @@ def main():
         output / "predictions.csv", index=False
     )
 
+    gpu_name = torch.cuda.get_device_name(0) if device.type == "cuda" else None
     result = {
         "config": vars(args),
         "device": str(device),
+        "gpu_name": gpu_name,
         "best_epoch": int(np.argmax([row["val_auroc"] for row in history]) + 1),
         "n_pairs": {name: len(frame) for name, frame in frames.items()},
         "split_audit": split_audit,

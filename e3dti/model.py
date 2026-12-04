@@ -114,6 +114,31 @@ def shuffle_positions_within_graphs(pos, batch):
     return pos[order]
 
 
+def shuffle_positions_and_topology_within_graphs(pos, edge, idx, batch):
+    """Permute coordinates within each graph AND rebuild k-NN edges from them.
+
+    `shuffled_coords` leaves the protein's spatial k-NN edges untouched, so a
+    model that reads only the contact graph can still recover 3D proximity.
+    This closes that loophole in O(E) time with zero approximation: if node `a`
+    receives `pos[order[a]]`, then the k nearest coordinates to `pos_shuf[a]`
+    are held by `{inv_order[v] : v in kNN(order[a])}`. Mapping `(src, dst)`
+    through `inv_order` therefore produces the exact k-NN graph of `pos_shuf`
+    while keeping the distance distribution inside the RBF cutoff and
+    recomputing sequence separations `|idx[src_new] - idx[dst_new]|`.
+    """
+    keys = torch.rand(len(batch), device=pos.device)
+    order = torch.argsort(batch.to(keys.dtype) + keys)
+    pos_shuf = pos[order]
+    inv_order = torch.empty_like(order)
+    inv_order[order] = torch.arange(len(order), device=order.device)
+    src_new = inv_order[edge[0]]
+    dst_new = inv_order[edge[1]]
+    edge_new = torch.stack([src_new, dst_new])
+    sep_bins = torch.tensor(SEP_BINS, device=idx.device)
+    eattr_new = torch.bucketize((idx[src_new] - idx[dst_new]).abs(), sep_bins)
+    return pos_shuf, edge_new, eattr_new
+
+
 class DrugEncoder(nn.Module):
     """E(3)-equivariant drug encoder.
 
@@ -173,10 +198,12 @@ class ProteinEncoder(nn.Module):
         n_layers: int,
         use_geometry: bool = True,
         shuffle_coords: bool = False,
+        shuffle_topology: bool = False,
     ):
         super().__init__()
         self.use_geometry = use_geometry
         self.shuffle_coords = shuffle_coords
+        self.shuffle_topology = shuffle_topology
         self.aa = nn.Embedding(21, dim)
         self.plddt = nn.Linear(1, dim)
         self.separation = nn.Embedding(len(SEP_BINS) + 1, 16)
@@ -185,13 +212,19 @@ class ProteinEncoder(nn.Module):
     def forward(self, graph):
         h = self.aa(graph["feat"]) + self.plddt(graph["plddt"][:, None])
         pos = graph["pos"]
-        if self.shuffle_coords:
+        edge = graph["edge"]
+        eattr = graph["eattr"]
+        if self.shuffle_topology:
+            pos, edge, eattr = shuffle_positions_and_topology_within_graphs(
+                pos, edge, graph["idx"], graph["batch"]
+            )
+        elif self.shuffle_coords:
             pos = shuffle_positions_within_graphs(pos, graph["batch"])
         return self.egnn(
             h,
             pos,
-            graph["edge"],
-            self.separation(graph["eattr"]),
+            edge,
+            self.separation(eattr),
             use_geometry=self.use_geometry,
         )
 
@@ -465,20 +498,26 @@ class MLPDecoder(nn.Module):
 
 
 class E3DTI(nn.Module):
-    # drug geometry, protein geometry, shuffle drug coords, shuffle protein coords.
+    # drug geometry, protein geometry, shuffle drug coords,
+    # shuffle protein coords, shuffle protein k-NN topology.
     #
-    # The no_*_3d family switches the geometry pathway off. The shuffled_*
-    # family leaves architecture and capacity untouched and randomises which
-    # node holds which coordinate instead; see
-    # shuffle_positions_within_graphs for why that is the stronger control.
+    # The no_*_3d family switches the geometry pathway off (replacing protein
+    # spatial k-NN edges with sequence-nearest edges). The shuffled_coords
+    # family leaves architecture, capacity, and protein contact edges untouched
+    # while randomising coordinates. The shuffled_topology family additionally
+    # rebuilds the protein k-NN edges from the shuffled coordinates every
+    # forward pass, closing the contact-topology loophole with zero change in
+    # parameter count or active code paths.
     ABLATIONS = {
-        "full": (True, True, False, False),
-        "no_drug_3d": (False, True, False, False),
-        "no_protein_3d": (True, False, False, False),
-        "no_3d": (False, False, False, False),
-        "shuffled_coords": (True, True, True, True),
-        "shuffled_drug_coords": (True, True, True, False),
-        "shuffled_protein_coords": (True, True, False, True),
+        "full": (True, True, False, False, False),
+        "no_drug_3d": (False, True, False, False, False),
+        "no_protein_3d": (True, False, False, False, False),
+        "no_3d": (False, False, False, False, False),
+        "shuffled_coords": (True, True, True, True, False),
+        "shuffled_drug_coords": (True, True, True, False, False),
+        "shuffled_protein_coords": (True, True, False, True, False),
+        "shuffled_topology": (True, True, True, True, True),
+        "shuffled_protein_topology": (True, True, False, True, True),
     }
 
     def __init__(
@@ -499,12 +538,17 @@ class E3DTI(nn.Module):
             protein_geometry,
             shuffle_drug,
             shuffle_protein,
+            shuffle_protein_topology,
         ) = self.ABLATIONS[ablation]
         self.drug = DrugEncoder(
             dim, drug_layers, drug_geometry, shuffle_drug, drug_chirality
         )
         self.protein = ProteinEncoder(
-            dim, protein_layers, protein_geometry, shuffle_protein
+            dim,
+            protein_layers,
+            protein_geometry,
+            shuffle_protein,
+            shuffle_protein_topology,
         )
         self.bcn = weight_norm(
             MaskedBANLayer(dim, dim, ban_dim, heads), name="h_mat", dim=None

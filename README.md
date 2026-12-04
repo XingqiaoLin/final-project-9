@@ -36,6 +36,36 @@ produced them. Re-running the baseline with it is the open experiment.
 We prespecified both conditions; one passed and one failed, and the document
 reports both halves.
 
+## Extended 50-epoch matrix & external Novel Target Benchmark
+
+All 42 runs (50 epochs, seeds 1–3, 34.5 GPU-hours on NVIDIA RTX PRO 4000) and frozen zero-shot evaluations on the 474-pair Novel Target Benchmark (189 Boltz-2 monomer targets) are committed under `results/runs_planb/`, `results/novel/`, and `results/novel_benchmark/` (lightweight JSON/CSV/NPZ only; no large `.pt` weights).
+
+| Benchmark / Arm (50 epochs, 3 seeds) | Test AUROC | Test AUPRC |
+|---|---|---|
+| BioSNAP cluster — DrugBAN matched (2D) | 0.676 ± 0.041 | 0.689 ± 0.032 |
+| BioSNAP cluster — DrugBAN matched (`--masked-protein-norm`) | 0.669 ± 0.030 | 0.674 ± 0.027 |
+| BioSNAP cluster — **E3DTI full (3D)** | **0.741 ± 0.026** | **0.759 ± 0.017** |
+| BioSNAP cluster — E3DTI `no_3d` | 0.722 ± 0.040 | 0.731 ± 0.038 |
+| BioSNAP cluster — E3DTI `shuffled_coords` | 0.714 ± 0.010 | 0.719 ± 0.025 |
+| BioSNAP cluster — E3DTI `shuffled_topology` | 0.716 ± 0.015 | 0.719 ± 0.014 |
+| BindingDB cluster — DrugBAN masked / E3DTI full | 0.541 ± 0.038 / 0.554 ± 0.018 | 0.504 ± 0.038 / 0.512 ± 0.030 |
+| BioSNAP random — DrugBAN masked / E3DTI full | 0.902 ± 0.001 / 0.921 ± 0.002 | 0.904 ± 0.003 / 0.924 ± 0.001 |
+| Novel Target Benchmark (frozen BioSNAP-cluster, all 474 pairs) — DrugBAN / E3DTI / `no_3d` | 0.721 ± 0.035 / 0.720 ± 0.084 / 0.719 ± 0.048 | 0.785 ± 0.039 / 0.797 ± 0.047 / 0.795 ± 0.023 |
+
+Reproduce the 50-epoch verification summary and Nature-style Figure 1 on **any computer (CPU-only, <5 seconds)**:
+
+```bash
+python scripts/summarize_planb.py      # verifies all 42 runs vs history.csv -> report/planb_summary.json
+python scripts/plot_fig1_nature.py     # regenerates report/figures/fig1_split_audit_nature.{png,pdf}
+```
+
+To retrain the 42-run 50-epoch matrix on a Slurm GPU cluster and re-score the packed Novel Target Benchmark:
+
+```bash
+sbatch slurm/slurm_train_matrix.sh
+python scripts/eval_novel_targets.py --runs-root runs_planb --novel-dir results/novel_benchmark --out-dir results/novel
+```
+
 ---
 
 # Reproducing the written document
@@ -54,7 +84,7 @@ bash reproduce.sh --with-training  # the deep arms too (GPU, ~135 T4-minutes)
 | Step | What it does |
 |---|---|
 | data store | Downloads `Xingqiao-2002/DTI` **pinned to revision `498c529b`** and builds `data/clean/dti.duckdb` plus Parquet tables |
-| tests | 109 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm, the document's own numbers against `numbers.json`, how much geometry each control actually removes, effective versus nominal capacity, the clustered bootstrap against predictions whose answer is known, that the validation carve-out matches the test condition, that a regenerated conformer keeps its atom order |
+| tests | 110 correctness gates: batch independence, E(3) invariance, chirality blindness (including the named enantiomer pair the report cites), parameter matching, split and sample-cap stability, padded-BatchNorm masking, feature-vocabulary coupling, store/trainer split agreement, identity-screen soundness, one definition of an experimental arm, the document's own numbers against `numbers.json`, how much geometry each control actually removes, effective versus nominal capacity, the clustered bootstrap against predictions whose answer is known, that the validation carve-out matches the test condition, that a regenerated conformer keeps its atom order, and exact k-NN topology rebuilding under `shuffled_topology` |
 | trivial baselines | Retrains all three from scratch here (prevalence, Morgan fingerprint, fingerprint + AA composition) |
 | sequence identity | Aligns every test protein against its split's train and validation proteins (`scripts/protein_identity_audit.py`) |
 | control strength | Measures how much geometry each control actually removes, and which parameters take no gradient (`scripts/control_strength_audit.py`) |

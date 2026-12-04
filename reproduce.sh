@@ -26,39 +26,50 @@ TOTAL=5
 [ "$WITH_TRAINING" -eq 1 ] && TOTAL=6
 
 echo "== 1/$TOTAL  environment"
-uv sync --frozen
+if [ -n "${PYTHON:-}" ]; then
+  RUN=("$PYTHON")
+elif command -v uv >/dev/null 2>&1; then
+  uv sync --frozen
+  RUN=(uv run python)
+else
+  RUN=(python3)
+  echo "uv not found; falling back to ${RUN[0]} (install deps with: pip install -e .)"
+fi
 
 echo "== 2/$TOTAL  data store (downloads the pinned dataset revision, ~90 MB)"
-uv run python scripts/build_data_store.py
+"${RUN[@]}" scripts/build_data_store.py
 
 echo "== 3/$TOTAL  correctness gates"
-uv run python -m unittest discover -s tests
+"${RUN[@]}" -m unittest discover -s tests
 
 echo "== 4/$TOTAL  baselines, audits, then numbers and figures"
-uv run python scripts/trivial_baseline.py
-uv run python scripts/protein_identity_audit.py
-uv run python scripts/control_strength_audit.py
-uv run python scripts/selection_set_audit.py
-uv run python scripts/conformer_stability_audit.py
-uv run python scripts/bootstrap_ci.py --runs results/runs-coldval
-uv run python scripts/make_report_numbers.py
+"${RUN[@]}" scripts/trivial_baseline.py
+"${RUN[@]}" scripts/protein_identity_audit.py
+"${RUN[@]}" scripts/control_strength_audit.py
+"${RUN[@]}" scripts/selection_set_audit.py
+"${RUN[@]}" scripts/conformer_stability_audit.py
+"${RUN[@]}" scripts/bootstrap_ci.py --runs results/runs-coldval
+"${RUN[@]}" scripts/make_report_numbers.py
+"${RUN[@]}" scripts/summarize_planb.py
+"${RUN[@]}" scripts/plot_fig1_nature.py
 # Again, now that numbers.json exists: this module compares the document with
 # it, and step 3 can only skip it when a clean-room run has deleted the file.
-uv run python -m unittest tests.test_report_matches_numbers
+"${RUN[@]}" -m unittest tests.test_report_matches_numbers
 
 echo "== 5/$TOTAL  is the training code reproducible? (trains twice on CPU, ~1 min)"
-uv run python scripts/verify_training_determinism.py --seeds 1 2
+"${RUN[@]}" scripts/verify_training_determinism.py --seeds 1 2
 
 if [ "$WITH_TRAINING" -eq 1 ]; then
   echo "== 6/$TOTAL  retraining the three deep arms, then comparing (GPU, ~135 min)"
-  uv run python scripts/retrain_and_compare.py
+  "${RUN[@]}" scripts/retrain_and_compare.py
 fi
 
 cat <<'MSG'
 
 Done.
-  report/numbers.json            every number in the document
-  report/figures/*.png           Figures 1 and 2, regenerated
+  report/numbers.json                 every number in the 10-epoch report
+  report/planb_summary.json           verified 50-epoch matrix & Novel Target Benchmark summary
+  report/figures/*.png                Figures 1, 2, and Nature-style Figure 1 (PNG + PDF)
   results/trivial_baseline.json  the trivial baselines, retrained here
   results/protein_identity.json  sequence-identity audit of every split
   results/control_strength.json  how much the geometry controls remove

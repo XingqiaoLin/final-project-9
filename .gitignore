@@ -6,10 +6,16 @@ __pycache__/
 .ipynb_checkpoints/
 /runs*/
 data/
+logs/
 /runs-resume-check/
+*.pt
 slides/e3dti.html
 slides/e3dti.pdf
 
-# results/runs/ holds the committed per-run artifacts the report is built
-# from; the patterns above are for scratch run directories at the repo root.
+# results/ holds committed lightweight per-run artifacts (no .pt weights)
+# and the packed Novel Target Benchmark inputs (~1.6 MB) for CPU-only reproduction.
 !results/runs/
+!results/runs-coldval/
+!results/runs_planb/
+!results/novel/
+!results/novel_benchmark/
