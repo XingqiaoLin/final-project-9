@@ -2,14 +2,21 @@
 # Regenerate every number and figure in report/report.pdf.
 #
 #   bash reproduce.sh                  CPU only, ~20 min, no GPU, no API key
-#   bash reproduce.sh --with-training  also retrains the three deep arms (GPU,
-#                                      ~135 T4-minutes) and checks the result
-#                                      against the committed numbers
+#   bash reproduce.sh --with-training  also retrains the nine 10-epoch runs
+#                                      (3 deep arms x 3 seeds; GPU, ~135
+#                                      T4-minutes) and checks them against the
+#                                      committed numbers
 #
-# The default path rebuilds everything except the three deep arms, whose per-run
+# The default path rebuilds everything except the deep-model runs, whose per-run
 # artifacts are committed, and then proves the training code is reproducible by
 # training a scaled-down run twice and comparing it bit for bit. --with-training
-# removes the "except", and wants a GPU to be worth starting.
+# retrains only the nine 10-epoch runs, and wants a GPU to be worth starting.
+#
+# The 42 50-epoch runs (34.5 RTX PRO 4000 GPU-hours; results/runs_planb/) are
+# verified and plotted from committed artifacts by summarize_planb.py and the
+# plot scripts, but are NOT retrained by this script, with or without
+# --with-training. To retrain them, submit the Slurm array:
+#     sbatch slurm/slurm_train_matrix.sh      (reads slurm/matrix_planb.tsv)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -17,7 +24,7 @@ WITH_TRAINING=0
 for arg in "$@"; do
   case "$arg" in
     --with-training) WITH_TRAINING=1 ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -61,7 +68,7 @@ echo "== 5/$TOTAL  is the training code reproducible? (trains twice on CPU, ~1 m
 "${RUN[@]}" scripts/verify_training_determinism.py --seeds 1 2
 
 if [ "$WITH_TRAINING" -eq 1 ]; then
-  echo "== 6/$TOTAL  retraining the three deep arms, then comparing (GPU, ~135 min)"
+  echo "== 6/$TOTAL  retraining the nine 10-epoch runs, then comparing (GPU, ~135 min)"
   "${RUN[@]}" scripts/retrain_and_compare.py
 fi
 
@@ -83,22 +90,32 @@ MSG
 if [ "$WITH_TRAINING" -eq 0 ]; then
 cat <<'MSG'
 
-Not retrained on this path: the three deep arms, about 135 T4-minutes. Their
-per-run artifacts are committed under results/runs/ and are what
-make_report_numbers.py reads; it re-verifies each run's reported best epoch and
-validation AUROC against that run's own history.csv and refuses to write
-numbers.json if they disagree. Step 5 covers the one thing a committed artifact
-cannot show: that the training code reproduces its own numbers from its seed.
+Not retrained on this path: the nine 10-epoch runs (about 135 T4-minutes) and
+the 42 50-epoch runs (34.5 GPU-hours). Their per-run artifacts are committed
+under results/runs/ and results/runs_planb/. make_report_numbers.py re-verifies
+each 10-epoch run's reported best epoch and validation AUROC against that run's
+own history.csv and refuses to write numbers.json if they disagree;
+summarize_planb.py does the same for the 50-epoch matrix. Step 5 covers the one
+thing a committed artifact cannot show: that the training code reproduces its
+own numbers from its seed.
 
-For the whole thing including training, on a machine with a GPU:
+To retrain the nine 10-epoch runs, on a machine with a GPU:
 
     bash reproduce.sh --with-training
 
 or open notebooks/colab_retrain_all.ipynb, which does the same on a free T4 and
-prints the comparison.
+prints the comparison. To retrain the 42 50-epoch runs, which this script never
+does:
+
+    sbatch slurm/slurm_train_matrix.sh
 MSG
 else
 cat <<'MSG'
-  runs-retrained/                the retrained arms and the comparison
+  runs-retrained/                the retrained 10-epoch runs and the comparison
+
+Not retrained here: the 42 50-epoch runs (34.5 GPU-hours), which are verified
+and plotted from results/runs_planb/. To retrain them:
+
+    sbatch slurm/slurm_train_matrix.sh
 MSG
 fi
