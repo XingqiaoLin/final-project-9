@@ -1,0 +1,134 @@
+{
+  "test_rows": 901,
+  "grid": [
+    0.003,
+    0.01,
+    0.03,
+    0.1,
+    0.3,
+    1.0,
+    3.0
+  ],
+  "regimes": [
+    {
+      "regime": "in-domain",
+      "rows": {
+        "train": 8787,
+        "val": 977
+      },
+      "val_proteins": 576,
+      "val_rows_on_a_training_protein": 0.9948822927328557,
+      "val_rows_on_a_training_drug": 0.9242579324462641,
+      "prevalence": {
+        "train": 0.5121201775349948,
+        "val": 0.5117707267144319,
+        "test": 0.5027746947835738
+      },
+      "chosen_C": 3.0,
+      "chosen_val_auroc": 0.7171698113207547,
+      "chosen_test_auroc": 0.5376409255755283,
+      "oracle_C": 0.003,
+      "oracle_test_auroc": 0.5959673604541155,
+      "selection_cost": 0.05832643487858713,
+      "val_test_rank_correlation": -0.7142857142857144,
+      "sweep": [
+        {
+          "C": 0.003,
+          "val_auroc": 0.6929811320754717,
+          "test_auroc": 0.5959673604541155
+        },
+        {
+          "C": 0.01,
+          "val_auroc": 0.7090649895178198,
+          "test_auroc": 0.5882361636707663
+        },
+        {
+          "C": 0.03,
+          "val_auroc": 0.7139119496855346,
+          "test_auroc": 0.5753212708924629
+        },
+        {
+          "C": 0.1,
+          "val_auroc": 0.7139958071278826,
+          "test_auroc": 0.5608985730053611
+        },
+        {
+          "C": 0.3,
+          "val_auroc": 0.7123941299790356,
+          "test_auroc": 0.5489888836329234
+        },
+        {
+          "C": 1.0,
+          "val_auroc": 0.7127631027253669,
+          "test_auroc": 0.5409176915799432
+        },
+        {
+          "C": 3.0,
+          "val_auroc": 0.7171698113207547,
+          "test_auroc": 0.5376409255755283
+        }
+      ]
+    },
+    {
+      "regime": "cold",
+      "rows": {
+        "train": 8786,
+        "val": 978
+      },
+      "val_proteins": 118,
+      "val_rows_on_a_training_protein": 0.0,
+      "val_rows_on_a_training_drug": 0.9478527607361963,
+      "prevalence": {
+        "train": 0.5081948554518553,
+        "val": 0.5470347648261759,
+        "test": 0.5027746947835738
+      },
+      "chosen_C": 0.003,
+      "chosen_val_auroc": 0.7104871205248835,
+      "chosen_test_auroc": 0.5916656811731315,
+      "oracle_C": 0.003,
+      "oracle_test_auroc": 0.5916656811731315,
+      "selection_cost": 0.0,
+      "val_test_rank_correlation": 0.39285714285714296,
+      "sweep": [
+        {
+          "C": 0.003,
+          "val_auroc": 0.7104871205248835,
+          "test_auroc": 0.5916656811731315
+        },
+        {
+          "C": 0.01,
+          "val_auroc": 0.7104786818843485,
+          "test_auroc": 0.5780905077262692
+        },
+        {
+          "C": 0.03,
+          "val_auroc": 0.705753043184743,
+          "test_auroc": 0.5614011747082939
+        },
+        {
+          "C": 0.1,
+          "val_auroc": 0.7029809497689922,
+          "test_auroc": 0.5446083648691264
+        },
+        {
+          "C": 0.3,
+          "val_auroc": 0.7033100567498576,
+          "test_auroc": 0.5313042021444339
+        },
+        {
+          "C": 1.0,
+          "val_auroc": 0.706170755891226,
+          "test_auroc": 0.5215428886786503
+        },
+        {
+          "C": 3.0,
+          "val_auroc": 0.7089133140651042,
+          "test_auroc": 0.5183301797540208
+        }
+      ]
+    }
+  ],
+  "cold_minus_in_domain_test_auroc": 0.054024755597603114,
+  "picked_the_same": false
+}

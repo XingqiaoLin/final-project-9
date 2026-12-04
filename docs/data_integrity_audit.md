@@ -63,6 +63,39 @@ has already seen:
 On BioSNAP random, 97.4% of test pairs are built from a drug *and* a protein the
 model saw during training.
 
+## 3b. Found later: human/cold leaks through *validation*, not training
+
+Section 3 measures overlap with the **training** frame and reports 0.0% for
+`human/cold`, which is what "cold" promises. That measurement is incomplete.
+Validation selects the checkpoint *and* the decision threshold, so a test
+protein the model tuned against is leakage too, and it is invisible to a
+train-only audit.
+
+| Split | Test proteins | In train | **In validation** | Test rows whose protein is in validation |
+|---|---|---|---|---|
+| biosnap/cluster | 468 | 0 | **0** | 0 of 901 — 0.0% |
+| bindingdb/cluster | 356 | 0 | **0** | 0 of 1,779 — 0.0% |
+| **human/cold** | 207 | 0 | **60 of 123 val proteins** | **129 of 311 — 41.5%** |
+
+So `human/cold`'s cold-protein guarantee holds against training and breaks
+against validation, for 41.5% of its test rows. This is a much larger problem
+than the 12 duplicated val/test pairs in section 4, and the two compound:
+the same split supplies both.
+
+Two consequences:
+
+- `human/cold` should not be used to support an out-of-domain claim without
+  rebuilding its validation set from the training proteins only. `--clean-splits`
+  does not fix this; it removes duplicate and shared *pairs*, not shared
+  entities.
+- **The splits we actually report are clean.** biosnap/cluster and
+  bindingdb/cluster are 0.0% on this measurement as well as on the training
+  one, so the headline result is unaffected. That is the reason this check was
+  worth running rather than assuming.
+
+Reproduced by `scripts/make_report_numbers.py`, which now reports
+`protein_in_val` beside the training-overlap columns.
+
 ## 4. Open: duplication and leakage in the shipped files
 
 Exact `(SMILES, Protein)` overlap between frames, as shipped:
