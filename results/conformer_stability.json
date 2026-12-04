@@ -1,0 +1,12 @@
+{
+  "molecules": 400,
+  "regeneration_failed": 1,
+  "median_atoms": 28,
+  "rbf_centre_spacing_angstrom": 0.6451612710952759,
+  "mean_distance_change_angstrom": {
+    "regenerated_conformer": 0.459021579532387,
+    "shuffled_coordinates": 3.33932594941582
+  },
+  "regenerated_as_share_of_shuffled": 0.13745935152352767,
+  "pairs_moving_more_than_one_rbf_spacing": 0.26455406911928653
+}

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "e3dti-reproduction"
+version = "0.1.0"
+description = "Reproducible E3DTI experiments with padding-safe attention"
+requires-python = ">=3.11"
+dependencies = [
+  "duckdb>=2.0.1",
+  "edlib>=1.3.9.post1",
+  "huggingface-hub",
+  "matplotlib>=3.11.2",
+  "numpy",
+  "pandas",
+  "pyarrow>=26.0.1",
+  "rdkit",
+  "scikit-learn",
+  "torch",
+]
+
+[tool.setuptools.packages.find]
+include = ["e3dti*"]

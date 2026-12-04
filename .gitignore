@@ -1,0 +1,15 @@
+.venv/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+/runs*/
+data/
+/runs-resume-check/
+slides/e3dti.html
+slides/e3dti.pdf
+
+# results/runs/ holds the committed per-run artifacts the report is built
+# from; the patterns above are for scratch run directories at the repo root.
+!results/runs/

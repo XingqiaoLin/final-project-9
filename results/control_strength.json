@@ -1,0 +1,36 @@
+{
+  "proteins": 393,
+  "median_residues": 488,
+  "long_range_definition": {
+    "sequence_separation_above": 16,
+    "ca_distance_below_angstrom": 8.0
+  },
+  "median_long_range_contacts_per_protein": 1050,
+  "contacts_named_under_shuffle": {
+    "mean": 0.9997357096014731,
+    "min": 0.9498381877022654
+  },
+  "contacts_named_under_scrambled_graph": {
+    "mean": 0.046610608121552155,
+    "max": 0.5
+  },
+  "long_range_share_of_edges": 0.3173870576341795,
+  "spatial_vs_sequence_jaccard": 0.4644987832715369,
+  "capacity": {
+    "e3dti_parameters": 1646686,
+    "e3dti_effective_parameters": 1613406,
+    "baseline_parameters": 1649040,
+    "dead_parameters": 33280,
+    "dead_share": 0.020210289028995205,
+    "dead_names": [
+      "drug.egnn.layers.3.coord.0.bias",
+      "drug.egnn.layers.3.coord.0.weight",
+      "drug.egnn.layers.3.coord.2.weight",
+      "protein.egnn.layers.3.coord.0.bias",
+      "protein.egnn.layers.3.coord.0.weight",
+      "protein.egnn.layers.3.coord.2.weight"
+    ],
+    "nominal_gap": 0.0014295378718225575,
+    "effective_gap": 0.022086195291203824
+  }
+}
