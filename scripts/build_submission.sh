@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Build the submission zip: team9-final-project.zip, plus the PDF beside it.
 #
-#   bash scripts/build_submission.sh [destination]
+#   REPORT_PDF=/path/to/submitted-report.pdf bash scripts/build_submission.sh [destination]
+#
+# REPORT_PDF is the PDF you are submitting (exported from the final document).
+# It is required: report/report.pdf in the repository is an earlier draft, and
+# shipping that one beside a different submitted PDF is how a grader ends up
+# reading two contradictory documents.
 #
 # Default destination is ~/Downloads/06763-final-submission.
 #
@@ -13,6 +18,16 @@
 # explicit, and the script fails rather than produce a bundle missing a part.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+if [ -z "${REPORT_PDF:-}" ] || [ ! -f "$REPORT_PDF" ]; then
+  echo "Set REPORT_PDF to the final PDF you are submitting, e.g." >&2
+  echo "  REPORT_PDF=~/Downloads/report.pdf bash scripts/build_submission.sh" >&2
+  exit 1
+fi
+if ! head -c 5 "$REPORT_PDF" | grep -q '^%PDF'; then
+  echo "$REPORT_PDF is not a PDF" >&2
+  exit 1
+fi
 
 DEST="${1:-$HOME/Downloads/06763-final-submission}"
 NAME="team9-final-project"
@@ -28,6 +43,10 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 mkdir -p "$STAGE/$NAME"
 git archive HEAD | tar -x -C "$STAGE/$NAME"
+
+# The submitted PDF replaces the earlier draft at report/report.pdf, so the zip
+# and the upload carry the same document.
+cp "$REPORT_PDF" "$STAGE/$NAME/report/report.pdf"
 
 # Then the parts .gitignore keeps out of the repository but a grader needs.
 for part in data/raw data/clean; do
@@ -49,7 +68,7 @@ fi
 mkdir -p "$DEST"
 rm -f "$DEST/$NAME.zip"
 (cd "$STAGE" && zip -qr "$DEST/$NAME.zip" "$NAME" -x '*/__pycache__/*' '*.pyc')
-cp report/report.pdf "$DEST/team9-report.pdf"
+cp "$REPORT_PDF" "$DEST/team9-report.pdf"
 
 SIZE_MB=$(( $(wc -c < "$DEST/$NAME.zip") / 1000000 ))
 echo "$DEST/$NAME.zip  ${SIZE_MB} MB of the course's 500 MB limit"
