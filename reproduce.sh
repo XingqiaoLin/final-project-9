@@ -52,6 +52,7 @@ echo "== 4/$TOTAL  baselines, audits, then numbers and figures"
 "${RUN[@]}" scripts/make_report_numbers.py
 "${RUN[@]}" scripts/summarize_planb.py
 "${RUN[@]}" scripts/plot_fig1_nature.py
+"${RUN[@]}" scripts/plot_fig2_nature.py
 # Again, now that numbers.json exists: this module compares the document with
 # it, and step 3 can only skip it when a clean-room run has deleted the file.
 "${RUN[@]}" -m unittest tests.test_report_matches_numbers
@@ -69,7 +70,7 @@ cat <<'MSG'
 Done.
   report/numbers.json                 every number in the 10-epoch report
   report/planb_summary.json           verified 50-epoch matrix & Novel Target Benchmark summary
-  report/figures/*.png                Figures 1, 2, and Nature-style Figure 1 (PNG + PDF)
+  report/figures/*.png                Figures 1, 2, and clean bold Nature-style Figures 1 & 2 (PNG + PDF)
   results/trivial_baseline.json  the trivial baselines, retrained here
   results/protein_identity.json  sequence-identity audit of every split
   results/control_strength.json  how much the geometry controls remove
