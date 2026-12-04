@@ -321,45 +321,45 @@ chart cannot be sourced. Mixing measured with quoted values in one chart is what
 <h2>6. Systems, toolchains, and reproducing this document</h2>
 
 <p><strong>Reproducible environment.</strong> <code>uv</code> with a committed <code>uv.lock</code> pins every
-dependency, including torch 2.15 and RDKit 2026.09.3. Not decoration: free GPU sessions died three times and
-wiped <code>/kaggle/working</code>, and rebuilding the environment in one command is what made the re-runs
-comparable with the lost ones.</p>
+dependency, including torch 2.15 and RDKit 2026.09.3. Free GPU sessions died on us three times and wiped
+<code>/kaggle/working</code>, and rebuilding it in one command is why the re-runs are comparable with the ones
+we lost.</p>
 
 <p><strong>Data store.</strong> <code>scripts/build_data_store.py</code> downloads the pinned revision and
 writes a DuckDB database plus Parquet files with a row-count manifest. Every count in Sections 2 and 4 is a SQL
-query against it rather than a number typed into prose. <code>audit_splits</code> runs before every training
-run and writes into its <code>results.json</code>, and <code>--clean-splits</code> refuses to proceed if
-leakage survives cleaning: validation is a gate here, not a report.</p>
+query against it, so none of them was typed in by hand. <code>audit_splits</code> runs before every training
+run and writes into its <code>results.json</code>, and
+<code>--clean-splits</code> refuses to start if leakage survives cleaning, so a bad split stops the job instead
+of turning up later in a table.</p>
 
 <p><strong>Version control and review.</strong> The work is a pull request against the team repository with 109
-unit tests, written as correctness gates rather than coverage: E(3)-invariance and batch-independence are
-asserted numerically, and the parameter-matching test fails if the architectures drift more than 2% apart.
-<code>test_split_stability.py</code> exists because of the validation-carve-out bug in Section 4.
-<strong>The practice that caught it was writing an audit of someone else's data and pointing it at our
-own.</strong> A padding-mask bug in the attention layer, found that way, had let a prediction depend on the
-largest graph in its batch; a later audit found the same class of bug in the baseline's protein CNN, which
-normalised over its padded tensor. <em>Why the test missed it</em> is the lesson: it ran in
-<code>eval()</code>, where BatchNorm reads frozen statistics and the defect cannot appear.</p>
+unit tests. They are correctness gates: E(3)-invariance and batch-independence are asserted numerically, and
+the parameter-matching test fails if the architectures drift more than 2% apart.
+<code>test_split_stability.py</code> exists because of the validation-carve-out bug in Section 4. We found it, and two
+others, by pointing an audit we had written for someone else's data at our own. One was a padding-mask bug in
+the attention layer that let a prediction depend on the largest graph in its batch. A later pass found the same
+bug in the baseline's protein CNN, which normalised over its padded tensor. The suite missed both because it
+ran in <code>eval()</code>, where BatchNorm reads frozen statistics and neither defect appears.</p>
 
 <p><strong>Experiment tracking and crash tolerance.</strong> Each run writes <code>history.csv</code> every
 epoch, a <code>results.json</code> whose presence marks it complete, and its per-pair predictions.
-<code>--resume</code> restores model, optimizer, scheduler, counters and RNG state, and is verified against a
-real <code>SIGKILL</code> by <code>scripts/verify_resume.py</code> rather than assumed to work.</p>
+<code>--resume</code> restores the model, optimizer, scheduler, counters and RNG state.
+<code>scripts/verify_resume.py</code> kills a run with a real <code>SIGKILL</code> and checks that the restart
+carries on where it stopped.</p>
 
-<p><strong>Uncertainty.</strong> Every claim is paired by seed and carries a sample standard deviation, which
-is what let us separate a +0.046 effect we trust from a +0.013 one we do not.
-<strong>No LLM component:</strong> we claim none. An extraction pipeline would not have passed the deletion
-test for this question, and an unchecked LLM would have added surface without evidence.</p>
+<p><strong>Uncertainty.</strong> Every claim is paired by seed and carries a sample standard deviation. That is
+how we decided to trust the +0.046 effect and not the +0.013 one. <strong>No LLM component:</strong> we claim
+none. An extraction pipeline would not have passed the deletion test we applied to the geometry, and an LLM we
+could not check would have added surface without evidence.</p>
 
 <p><strong>Reproducing this document.</strong> <code>uv sync --frozen</code>, then
-<code>bash reproduce.sh</code>: builds the store from the pinned revision, runs the 109 tests, recomputes the
-trivial baselines and every audit, and regenerates <code>report/numbers.json</code> and both figures. Twenty
-CPU-minutes, no GPU, no API key, byte-identical on a second run. The deep arms are 135 T4-minutes, so that
-path reads their committed artifacts; because an artifact shows a number was once produced and not that the
-code still produces it, step 5 trains a scaled-down run <em>twice</em> on CPU and compares every metric bit for
-bit, and <code>--with-training</code> retrains all nine. That tolerance is 0.01 AUROC, not exactness: both
-encoders aggregate with <code>index_add_</code> over duplicate indices, an order CUDA does not fix but CPU
-does.</p>
+<code>bash reproduce.sh</code>. It builds the store from the pinned revision, runs the 109 tests, recomputes
+the trivial baselines and every audit, and regenerates <code>report/numbers.json</code> and both figures.
+Twenty CPU-minutes, no GPU, no API key, and byte-identical on a second run. The deep arms cost 135
+T4-minutes, so that path reads their committed artifacts. A committed artifact only shows a number was produced once, so
+step 5 trains a scaled-down run <em>twice</em> on CPU and compares every metric bit for bit,
+and <code>--with-training</code> retrains all nine. There the tolerance is 0.01 AUROC: both encoders aggregate
+with <code>index_add_</code> over duplicate indices, an order CUDA does not fix, though CPU does.</p>
 
 <p class="contrib"><strong>Contributions.</strong>
 <strong>Xingqiao Lin</strong> led the protein branch and built the shared dataset (the AlphaFold 3 predictions

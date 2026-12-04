@@ -30,6 +30,15 @@ print(f"report/report.pdf: {pages} pages, {len(text.split()):,} words")
 # body must fit in four and the fifth page may hold nothing else.
 if pages > 5:
     raise SystemExit(f"{pages} pages: over the limit even allowing for contributions")
-if pages == 5 and "Contributions" not in text[-2500:]:
-    raise SystemExit("a fifth page that is not the contributions paragraph")
+# Checking only that the word appears somewhere near the end is too weak: body
+# text can spill onto page five ahead of the paragraph and still satisfy it,
+# which is how a four-page body quietly became a five-page one once. The fifth
+# page has to BEGIN with the paragraph, so nothing else can be sharing it.
+if pages == 5:
+    fifth = " ".join(pdf[4].get_textpage().get_text_range().split())
+    if not fifth.startswith("Contributions."):
+        raise SystemExit(
+            "page five does not start with the contributions paragraph, so "
+            f"body text has spilled onto it: {fifth[:80]!r}"
+        )
 PY
