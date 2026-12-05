@@ -10,7 +10,7 @@ that discussion, kept so it does not live only on GitHub.
 
 | | |
 |---|---|
-| Document | `report/report.pdf`, 4 pages plus the contributions paragraph, which the rubric excludes from the limit |
+| Document | `report/report.docx` (submitted as a PDF export), 4 pages plus the contributions paragraph, which the rubric excludes from the limit |
 | Regeneration | `uv sync --frozen && bash reproduce.sh`, about 20 CPU-minutes, no GPU and no API key |
 | Full regeneration | `bash reproduce.sh --with-training` also retrains the three deep arms and compares them with the committed figures (GPU, ~135 T4-minutes) |
 | Verification | unzipped into an empty directory with the venv and every generated file deleted; `numbers.json`, `trivial_baseline.json`, `protein_identity.json` and both figures come back byte-identical |
@@ -55,7 +55,7 @@ order-independent kernels and fails rather than falling back, and is off by
 default because the committed runs were made without it.
 
 **The document checks itself.** `report/numbers.json` is generated;
-`report/report.html` is typed by hand; nothing connected the two, which is how
+`report/report.docx` is typed by hand; nothing connected the two, which is how
 the prevalence row came to carry its neighbour's AUPRC while the generated file
 said otherwise all along. `tests/test_report_matches_numbers.py` now reads the
 rendered document and checks every mean and standard deviation in the results

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerate every number and figure in report/report.pdf.
+# Regenerate every number and figure in report/report.docx.
 #
 #   bash reproduce.sh                  CPU only, ~20 min, no GPU, no API key
 #   bash reproduce.sh --with-training  also retrains the nine 10-epoch runs
